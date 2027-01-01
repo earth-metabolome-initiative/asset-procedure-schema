@@ -2,7 +2,7 @@
 SET search_path = public, test_tools;
 BEGIN;
 \ir ../fixture.sql
-SELECT plan(477);
+SELECT plan(515);
 
 SELECT set_eq($$SELECT id, storage_id::text FROM value_kinds$$,
   $$VALUES ('number', 'float'), ('integer', 'integer'), ('boolean', 'boolean'), ('text', 'text'), ('choice', 'text'), ('molecular_formula', 'text'),
@@ -145,21 +145,21 @@ SELECT is((SELECT count(DISTINCT name) = count(*) FROM model_property_declaratio
   true, 'the properties of one model have distinct names');
 SELECT lives_ok($$
   INSERT INTO catalog_functions (id, result_kind_id, use_id, label, description, owner_namespace_id, owner_id) VALUES
-    ('at_least', 'boolean', 'constraint', 'At least', 'Holds when the value is at least the bound.', 'bc3cf2e2-768c-4af9-bf86-65f23378a212', 'a4f00000-0000-7000-8000-000000000005');
+    ('example_bound', 'boolean', 'constraint', 'Example bound', 'Holds when the value is at least the bound.', 'bc3cf2e2-768c-4af9-bf86-65f23378a212', 'a4f00000-0000-7000-8000-000000000006');
   SELECT pg_temp.declare(jsonb_build_object('namespace_id', 'bc3cf2e2-768c-4af9-bf86-65f23378a212', 'id', declared.id,
-      'owner_namespace_id', 'bc3cf2e2-768c-4af9-bf86-65f23378a212', 'owner_id', 'a4f00000-0000-7000-8000-000000000005',
+      'owner_namespace_id', 'bc3cf2e2-768c-4af9-bf86-65f23378a212', 'owner_id', 'a4f00000-0000-7000-8000-000000000006',
       'table_name_id', 'catalog_function_parameters', 'value_kind_id', 'number', 'storage_id', 'float',
       'minimum_float', '-Infinity', 'maximum_float', 'Infinity'))
-    FROM (VALUES ('a4000000-0000-7000-8000-000000000001'::uuid), ('a4000000-0000-7000-8000-000000000002')) declared (id);
+    FROM (VALUES ('a4000000-0000-7000-8000-000000000003'::uuid), ('a4000000-0000-7000-8000-000000000004')) declared (id);
   INSERT INTO catalog_function_parameters (owner_namespace_id, owner_id, namespace_id, id, catalog_function_id, position, name, label, description, names_property,
       value_kind_id, unit_rule_id, unit_position, ratio_scale) VALUES
-    ('bc3cf2e2-768c-4af9-bf86-65f23378a212', 'a4f00000-0000-7000-8000-000000000005', 'bc3cf2e2-768c-4af9-bf86-65f23378a212', 'a4000000-0000-7000-8000-000000000001', 'at_least', 1, 'value', 'Value',
+    ('bc3cf2e2-768c-4af9-bf86-65f23378a212', 'a4f00000-0000-7000-8000-000000000006', 'bc3cf2e2-768c-4af9-bf86-65f23378a212', 'a4000000-0000-7000-8000-000000000003', 'example_bound', 1, 'value', 'Value',
       'The value compared with the bound.', false, 'number', 'any', NULL, false),
-    ('bc3cf2e2-768c-4af9-bf86-65f23378a212', 'a4f00000-0000-7000-8000-000000000005', 'bc3cf2e2-768c-4af9-bf86-65f23378a212', 'a4000000-0000-7000-8000-000000000002', 'at_least', 2, 'bound', 'Bound',
+    ('bc3cf2e2-768c-4af9-bf86-65f23378a212', 'a4f00000-0000-7000-8000-000000000006', 'bc3cf2e2-768c-4af9-bf86-65f23378a212', 'a4000000-0000-7000-8000-000000000004', 'example_bound', 2, 'bound', 'Bound',
       'The least admissible value, in the unit of the value.', false, 'number', 'parameter', 1, false)$$,
   'T609 T615 a parameter of a catalog function is a declaration holding its kind and both bounds');
 SELECT is((SELECT count(*) FROM value_declarations WHERE table_name_id = 'catalog_function_parameters'
-    AND organization_id IS NULL), 2::BIGINT,
+    AND owner_id = 'a4f00000-0000-7000-8000-000000000006' AND organization_id IS NULL), 2::BIGINT,
   'T609 a parameter declaration has no owning resource and belongs to no organization');
 SELECT is((SELECT (value_kind_id, minimum_float, maximum_float, unit)::text FROM value_declarations WHERE id = 'a4000000-0000-7000-8000-000000000002'),
   '(number,-Infinity,Infinity,)', 'T609 the bound of a catalog function holds its kind, both bounds and no unit of its own');
@@ -595,6 +595,12 @@ SELECT is((SELECT count(*) FROM procedure_template_step_edges WHERE successor_st
     OR predecessor_step_id IN (pg_temp.u('b3', 3), pg_temp.u('b3', 4))), 0::BIGINT, 'T72 the statement steps have no edge');
 
 -- A derived variable instructing an input, and a constraint over a variable and a fixed value.
+SELECT pg_temp.declare(jsonb_build_object('namespace_id', 'bc3cf2e2-768c-4af9-bf86-65f23378a212', 'id', 'a4000000-0000-7000-8000-000000000005',
+    'owner_namespace_id', 'bc3cf2e2-768c-4af9-bf86-65f23378a212', 'owner_id', 'a4f00000-0000-7000-8000-000000000002', 'table_name_id', 'catalog_function_parameters',
+    'value_kind_id', 'number', 'storage_id', 'float', 'minimum_float', '-Infinity', 'maximum_float', 'Infinity'));
+INSERT INTO catalog_function_parameters (owner_namespace_id, owner_id, namespace_id, id, catalog_function_id, position, name, label, description, value_kind_id, unit_rule_id, ratio_scale)
+  VALUES ('bc3cf2e2-768c-4af9-bf86-65f23378a212', 'a4f00000-0000-7000-8000-000000000002', 'bc3cf2e2-768c-4af9-bf86-65f23378a212', 'a4000000-0000-7000-8000-000000000005', 'example_derived', 1,
+    'value', 'Value', 'The value taken.', 'number', 'any', false);
 SELECT lives_ok($$
   SELECT pg_temp.variable(pg_temp.u('b1', 37), pg_temp.u('cb', 10), 'amount', 'input',
     '{"value_kind_id": "number", "storage_id": "float", "quantity_kind_id": "mass", "unit": "mg", "minimum_float": 0, "maximum_float": "Infinity"}');
@@ -606,9 +612,9 @@ SELECT lives_ok($$
     VALUES ('30000000-0000-7000-8000-000000000001', pg_temp.u('b1', 38), '30000000-0000-7000-8000-000000000001', pg_temp.u('cb', 10),
       '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001',
       'example_derived', 'number', '30000000-0000-7000-8000-000000000001', pg_temp.u('b1', 37));
-  INSERT INTO procedure_template_derived_arguments (namespace_id, id, derived_variable_namespace_id, derived_variable_id, position, resource_namespace_id,
+  INSERT INTO procedure_template_derived_arguments (namespace_id, id, derived_variable_namespace_id, derived_variable_id, catalog_function_id, position, resource_namespace_id,
       resource_id, organization_namespace_id, organization_id, argument_variable_namespace_id, argument_variable_id)
-    VALUES ('30000000-0000-7000-8000-000000000001', gen_random_uuid(), '30000000-0000-7000-8000-000000000001', pg_temp.u('b1', 38), 1, '30000000-0000-7000-8000-000000000001', pg_temp.u('cb', 10),
+    VALUES ('30000000-0000-7000-8000-000000000001', gen_random_uuid(), '30000000-0000-7000-8000-000000000001', pg_temp.u('b1', 38), 'example_derived', 1, '30000000-0000-7000-8000-000000000001', pg_temp.u('cb', 10),
       '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001',
       '30000000-0000-7000-8000-000000000001', pg_temp.u('b1', 35));
   SET CONSTRAINTS ALL IMMEDIATE$$,
@@ -1913,10 +1919,10 @@ CREATE FUNCTION pg_temp.derives(variable INTEGER, template UUID, function_id TEX
   INSERT INTO public.procedure_template_derived_variables (variable_namespace_id, variable_id, resource_namespace_id, resource_id, organization_namespace_id,
       organization_id, catalog_function_id, result_kind_id)
     VALUES ('30000000-0000-7000-8000-000000000001', pg_temp.u('c1', variable), '30000000-0000-7000-8000-000000000001', template,
-      '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', function_id, 'number');
-  INSERT INTO public.procedure_template_derived_arguments (namespace_id, id, derived_variable_namespace_id, derived_variable_id, position, resource_namespace_id,
+      '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001', function_id, (SELECT result_kind_id FROM public.catalog_functions WHERE id = function_id));
+  INSERT INTO public.procedure_template_derived_arguments (namespace_id, id, derived_variable_namespace_id, derived_variable_id, catalog_function_id, position, resource_namespace_id,
       resource_id, organization_namespace_id, organization_id, argument_variable_namespace_id, argument_variable_id)
-    SELECT '30000000-0000-7000-8000-000000000001', gen_random_uuid(), '30000000-0000-7000-8000-000000000001', pg_temp.u('c1', variable), position,
+    SELECT '30000000-0000-7000-8000-000000000001', gen_random_uuid(), '30000000-0000-7000-8000-000000000001', pg_temp.u('c1', variable), function_id, position,
       '30000000-0000-7000-8000-000000000001', template, '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001',
       '30000000-0000-7000-8000-000000000001', pg_temp.u('c1', argument)
     FROM unnest(arguments) WITH ORDINALITY AS listed (argument, position);
@@ -2127,19 +2133,6 @@ SELECT throws_ok($$SELECT pg_temp.publish(pg_temp.u('c7', 25))$$, '23514',
   'Step call of procedure template chain 5 starts a chain of five calls, and a template calls at most four deep', 'T657 refuses a chain of five calls');
 
 -- The origin of what a step passes on, judged at publication. The templates below weigh, treat and require, and each case drafts a parent calling them.
-INSERT INTO catalog_functions (id, result_kind_id, use_id, label, description, owner_namespace_id, owner_id) VALUES
-  ('same_asset', 'boolean', 'constraint', 'Same asset', 'Holds when both are one asset.', 'bc3cf2e2-768c-4af9-bf86-65f23378a212', pg_temp.u('c5', 3)),
-  ('is_asset', 'boolean', 'constraint', 'Is the asset', 'Holds when the asset is the one given.', 'bc3cf2e2-768c-4af9-bf86-65f23378a212', pg_temp.u('c5', 4)),
-  ('descends_from', 'boolean', 'constraint', 'Is a', 'Holds when the asset is of the model or of one below it.', 'bc3cf2e2-768c-4af9-bf86-65f23378a212', pg_temp.u('c5', 5));
-SELECT pg_temp.declare(jsonb_build_object('namespace_id', 'bc3cf2e2-768c-4af9-bf86-65f23378a212', 'id', pg_temp.u('c5', 10 * function + position),
-    'owner_namespace_id', 'bc3cf2e2-768c-4af9-bf86-65f23378a212', 'owner_id', pg_temp.u('c5', function), 'table_name_id', 'catalog_function_parameters',
-    'value_kind_id', kind, 'storage_id', kind))
-  FROM (VALUES (3, 1, 'asset'), (3, 2, 'asset'), (4, 1, 'asset'), (4, 2, 'asset'), (5, 1, 'asset'), (5, 2, 'asset_model')) declared (function, position, kind);
-INSERT INTO catalog_function_parameters (owner_namespace_id, owner_id, namespace_id, id, catalog_function_id, position, name, label, description, value_kind_id)
-  SELECT 'bc3cf2e2-768c-4af9-bf86-65f23378a212', pg_temp.u('c5', function), 'bc3cf2e2-768c-4af9-bf86-65f23378a212', pg_temp.u('c5', 10 * function + position),
-    function_id, position, CASE position WHEN 1 THEN 'asset' ELSE 'given' END, 'Argument', 'What the function compares.', kind
-  FROM (VALUES (3, 'same_asset', 1, 'asset'), (3, 'same_asset', 2, 'asset'), (4, 'is_asset', 1, 'asset'), (4, 'is_asset', 2, 'asset'),
-    (5, 'descends_from', 1, 'asset'), (5, 'descends_from', 2, 'asset_model')) listed (function, function_id, position, kind);
 SET ROLE authenticated;
 SELECT pg_temp.new_model(pg_temp.u('a1', 40), 'beaker', NULL);
 SELECT pg_temp.new_asset(pg_temp.u('a5', 1), 'first flask', 'a1000000-0000-7000-8000-000000000001');
@@ -2246,6 +2239,98 @@ BEGIN
   PERFORM pg_temp.publish(pg_temp.u('c7', template));
 END
 $$;
+
+-- The functions a template calls, each case changing the draft 60 and publishing it. Template 61 requires the reading of template 62.
+SAVEPOINT function_calls;
+INSERT INTO quantity_kinds (id, unit_symbol, ucum_code) VALUES ('dose_rate', '1/s', '/s');
+SET ROLE authenticated;
+SELECT pg_temp.new_template(pg_temp.u('c7', number), template_name) FROM (VALUES (60, 'compute'), (61, 'require reading'), (62, 'read temperature')) template (number, template_name);
+SELECT pg_temp.parameter(pg_temp.u('7c', number), pg_temp.u('c7', number)) FROM unnest(ARRAY[60, 61, 62]) number;
+RESET ROLE;
+-- A nullable number of template 60, or of `template`, in `unit` and of the named kind `quantity`.
+CREATE FUNCTION pg_temp.quantity(variable INTEGER, unit TEXT, quantity TEXT DEFAULT NULL, direction TEXT DEFAULT 'local', template INTEGER DEFAULT 60) RETURNS VOID LANGUAGE sql AS $$
+  SELECT pg_temp.variable(pg_temp.u('c1', variable), pg_temp.u('c7', template), 'quantity ' || variable, direction, jsonb_build_object('value_kind_id', 'number', 'storage_id', 'float',
+    'quantity_kind_id', quantity, 'unit', unit, 'minimum_float', '-Infinity', 'maximum_float', 'Infinity', 'nullable', true));
+$$;
+-- Holds template 60 to `function_id` over `arguments`, in order, a `NULL` among them being a fixed value.
+CREATE FUNCTION pg_temp.constrains(function_id TEXT, arguments INTEGER[]) RETURNS VOID LANGUAGE sql AS $$
+  INSERT INTO public.procedure_template_constraints (namespace_id, id, organization_namespace_id, organization_id, procedure_template_namespace_id, procedure_template_id, catalog_function_id)
+    VALUES ('30000000-0000-7000-8000-000000000001', pg_temp.u('b9', 60), '30000000-0000-7000-8000-000000000001', '20000000-0000-7000-8000-000000000001',
+      '30000000-0000-7000-8000-000000000001', pg_temp.u('c7', 60), function_id);
+  INSERT INTO public.procedure_template_constraint_arguments (namespace_id, id, constraint_namespace_id, constraint_id, position, organization_namespace_id,
+      organization_id, procedure_template_namespace_id, procedure_template_id, variable_namespace_id, variable_id, fixed)
+    SELECT '30000000-0000-7000-8000-000000000001', gen_random_uuid(), '30000000-0000-7000-8000-000000000001', pg_temp.u('b9', 60), position, '30000000-0000-7000-8000-000000000001',
+      '20000000-0000-7000-8000-000000000001', '30000000-0000-7000-8000-000000000001', pg_temp.u('c7', 60),
+      CASE WHEN argument IS NOT NULL THEN '30000000-0000-7000-8000-000000000001'::uuid END, pg_temp.u('c1', argument), argument IS NULL
+    FROM unnest(arguments) WITH ORDINALITY AS listed (argument, position);
+$$;
+CREATE FUNCTION pg_temp.computes(variable INTEGER, function_id TEXT, arguments INTEGER[]) RETURNS VOID LANGUAGE sql AS $$
+  SELECT pg_temp.derives(variable, pg_temp.u('c7', 60), function_id, arguments);
+$$;
+SELECT pg_temp.samples(600, pg_temp.u('c7', 60), 'tubes'), pg_temp.mass(601, pg_temp.u('c7', 60), 'tube mass', 'local', true), pg_temp.quantity(602, 'mg', 'mass'),
+  pg_temp.quantity(603, 'g', 'mass'), pg_temp.quantity(604, 'Cel', 'temperature'), pg_temp.quantity(605, 'K', 'temperature'), pg_temp.quantity(606, 'mL', 'volume'),
+  pg_temp.quantity(607, 'uL', 'volume'), pg_temp.quantity(608, '[degF]'), pg_temp.quantity(609, '[pH]'), pg_temp.quantity(610, '1'), pg_temp.quantity(611, 'cm', 'length'),
+  pg_temp.quantity(612, 'mm', 'length'), pg_temp.quantity(613, 'cm2'), pg_temp.quantity(614, '/s', 'frequency'), pg_temp.quantity(615, '/s', 'dose_rate'),
+  pg_temp.quantity(616, '/min', 'dose_rate'), pg_temp.quantity(617, 'g', 'mass'), pg_temp.quantity(618, 'mL', 'volume'), pg_temp.quantity(619, '/s', 'dose_rate'),
+  pg_temp.quantity(620, 'K', 'temperature'), pg_temp.quantity(621, 'mg', 'mass', 'input'), pg_temp.sample(622, pg_temp.u('c7', 60), 'flask'),
+  pg_temp.sample(623, pg_temp.u('c7', 60), 'other flask'),
+  pg_temp.variable(pg_temp.u('c1', 624), pg_temp.u('c7', 60), 'is dry', 'local', '{"value_kind_id": "boolean", "storage_id": "boolean", "nullable": true}');
+SELECT pg_temp.failure(pg_temp.u('c7', 60)), pg_temp.call(600, 60, pg_temp.u('cb', 1), 'weigh each', 600);
+SELECT pg_temp.quantity(630, 'Cel', 'temperature', 'output', 62), pg_temp.quantity(631, 'K', 'temperature', 'input', 61), pg_temp.quantity(632, 'g', 'mass', 'input', 61);
+SET CONSTRAINTS ALL IMMEDIATE;
+SET CONSTRAINTS ALL DEFERRED;
+SELECT pg_temp.binds(600, pg_temp.u('cb', 1), pg_temp.u('b1', 1), 600), pg_temp.binds(600, pg_temp.u('cb', 1), pg_temp.u('b1', 2), 601);
+SELECT pg_temp.publish(pg_temp.u('c7', 62));
+SELECT pg_temp.requirement(pg_temp.u('b7', 61), pg_temp.u('c7', 61), pg_temp.u('c1', 631), pg_temp.u('c7', 62), pg_temp.u('c1', 630), 'required', '{"maximum_age": 86400}');
+SELECT throws_ok(format('SELECT pg_temp.publication(%L, %L)', change, pg_temp.u('c7', 60)), 'P0001', 'published', description)
+  FROM (VALUES
+    ('SELECT pg_temp.constrains(''same_asset'', ARRAY[622, 623])', 'T325 T329 a constraint calls a boolean function over arguments of its kinds'),
+    ('SELECT pg_temp.computes(617, ''mean_of'', ARRAY[601])', 'T326 T327 T330 T620 a local in g holds the mean of masses in mg a for each binds'),
+    ('SELECT pg_temp.computes(617, ''sum'', ARRAY[603, 602])', 'T328 T472 a sum takes a mass in g and one in mg'),
+    ('SELECT pg_temp.computes(613, ''product'', ARRAY[611, 612])', 'T472 the product of two lengths is an area'),
+    ('SELECT pg_temp.constrains(''at_least'', ARRAY[604, 605])', 'T618 the bound of at_least in K beside a value in Cel'),
+    ('SELECT pg_temp.constrains(''at_most'', ARRAY[604, 605])', 'T618 the bound of at_most in K beside a value in Cel'),
+    ('SELECT pg_temp.constrains(''equals'', ARRAY[604, 605])', 'T618 the bound of equals in K beside a value in Cel'),
+    ('SELECT pg_temp.constrains(''within_capacity'', ARRAY[606, 622])', 'T619 a capacity check takes a volume in mL'),
+    ('SELECT pg_temp.computes(617, ''product'', ARRAY[603, 610])', 'T621 the product of a mass and a bare count is a mass'),
+    ('SELECT pg_temp.computes(619, ''sum'', ARRAY[615, 616])', 'T622 a sum of two dose rates of one named kind'),
+    ('SELECT pg_temp.computes(618, ''sum'', ARRAY[606, 607])', 'T640 a sum of a volume in mL and one in uL')) accepted (change, description);
+SELECT throws_ok(format('SELECT pg_temp.publication(%L, %L)', change, pg_temp.u('c7', 60)), '23514', message, description)
+  FROM (VALUES
+    ('SELECT pg_temp.constrains(''mean_of'', ARRAY[601])', 'function has incompatible result or use', 'T325 refuses a derived function as a constraint'),
+    ('SELECT pg_temp.computes(624, ''at_least'', ARRAY[603, 602])', 'function has incompatible result or use', 'T326 refuses a constraint function as a derived value'),
+    ('SELECT pg_temp.computes(624, ''sum'', ARRAY[603, 602])', 'function has incompatible result or use', 'T326 refuses a number computed into a boolean variable'),
+    ('SELECT pg_temp.computes(621, ''sum'', ARRAY[603, 602])', 'derived variable cannot be an input', 'T327 refuses a derived input'),
+    ('SELECT pg_temp.constrains(''same_asset'', ARRAY[622, 602])', 'function argument is incompatible', 'T329 refuses a number in place of an asset'),
+    ('SELECT pg_temp.computes(617, ''sum'', ARRAY[603, 624])', 'function argument is incompatible', 'T329 refuses a boolean in place of a number'),
+    ('SELECT pg_temp.computes(617, ''sum'', ARRAY[603])', 'function argument is incompatible', 'T328 refuses a call that leaves a parameter without an argument'),
+    ('SELECT pg_temp.constrains(''same_asset'', ARRAY[622, 623, 622])', 'function argument is incompatible', 'T328 refuses a constraint with an argument its function does not declare'),
+    ('SELECT pg_temp.computes(617, ''mean_of'', ARRAY[603])', 'aggregate argument is not a for each output', 'T330 refuses the mean of a variable no for each binds')) refused (change, message, description);
+SELECT throws_ok(format('SELECT pg_temp.publication(%L, %L)', change, pg_temp.u('c7', 60)), '23514', 'function argument units are incompatible', description)
+  FROM (VALUES
+    ('SELECT pg_temp.computes(617, ''sum'', ARRAY[603, 606])', 'T472 refuses the sum of a mass and a volume'),
+    ('SELECT pg_temp.computes(618, ''sum'', ARRAY[603, 602])', 'T472 refuses a sum of masses declared as a volume'),
+    ('SELECT pg_temp.constrains(''at_least'', ARRAY[604, 603])', 'T618 refuses a bound of at_least in g beside a value in Cel'),
+    ('SELECT pg_temp.constrains(''at_most'', ARRAY[604, 603])', 'T618 refuses a bound of at_most in g beside a value in Cel'),
+    ('SELECT pg_temp.constrains(''equals'', ARRAY[604, 603])', 'T618 refuses a bound of equals in g beside a value in Cel'),
+    ('SELECT pg_temp.constrains(''within_capacity'', ARRAY[603, 622])', 'T619 refuses a mass as the volume of a capacity check'),
+    ('SELECT pg_temp.computes(618, ''mean_of'', ARRAY[601])', 'T620 refuses a mean of masses declared in mL'),
+    ('SELECT pg_temp.computes(617, ''product'', ARRAY[603, 604])', 'T621 refuses a product over a temperature in Cel'),
+    ('SELECT pg_temp.computes(617, ''product'', ARRAY[603, 609])', 'T621 refuses a product over a pH'),
+    ('SELECT pg_temp.computes(617, ''product'', ARRAY[611, 612])', 'T621 refuses a result in a unit that is not the product'),
+    ('SELECT pg_temp.computes(619, ''sum'', ARRAY[615, 614])', 'T622 refuses the sum of a dose rate and a frequency'),
+    ('SELECT pg_temp.computes(620, ''sum'', ARRAY[604, 605])', 'T640 refuses the sum of a temperature in Cel and a difference in K'),
+    ('SELECT pg_temp.computes(620, ''sum'', ARRAY[605, 604])', 'T640 refuses the sum of a difference in K and a temperature in Cel'),
+    ('SELECT pg_temp.computes(620, ''sum'', ARRAY[608, 608])', 'T640 refuses the sum of temperatures in degrees Fahrenheit'),
+    ('SELECT pg_temp.computes(620, ''sum'', ARRAY[609, 609])', 'T640 refuses the sum of two pH values')) refused (change, description);
+SELECT throws_ok($$SELECT pg_temp.computes(617, 'sum', ARRAY[603, 602, 602]); SET CONSTRAINTS ALL IMMEDIATE$$, '23503',
+  'insert or update on table "procedure_template_derived_arguments" violates foreign key constraint "procedure_template_derived_arguments_position_fkey"',
+  'T328 refuses an argument at a position its function does not declare');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_ok($$SELECT pg_temp.publication('SELECT pg_temp.narrowed(61, ''at_least'', 630, 632)', pg_temp.u('c7', 61))$$, '23514',
+  'function argument units are incompatible', 'T623 refuses an origin condition comparing a temperature in Cel with a mass in g');
+SELECT lives_ok($$SELECT pg_temp.narrowed(61, 'at_least', 630, 631)$$, 'T623 an origin condition compares a temperature in Cel with one in K');
+ROLLBACK TO function_calls;
 SELECT pg_temp.flask(variable, template, variable_name, direction, role)
   FROM (VALUES (300, 30, 'animal', 'input', 'input'), (301, 30, 'balance', 'input', 'instrument'), (331, 33, 'animal', 'input', 'input'), (341, 34, 'animal', 'input', 'input'), (370, 37, 'irradiated', 'input', 'input'),
     (371, 37, 'source', 'input', 'instrument'), (380, 38, 'sample', 'input', 'input'), (390, 39, 'sample', 'input', 'input'), (400, 40, 'tissue', 'output', 'produced'), (440, 44, 'sample', 'input', 'input'), (490, 49, 'sample', 'input', 'input'),

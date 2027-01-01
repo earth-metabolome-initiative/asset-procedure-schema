@@ -5214,13 +5214,6 @@ fn origin_conditions_compare_the_two_runs() {
         .deliver(|connection| {
             insert_function(
                 connection,
-                "at_least",
-                "constraint",
-                ("boolean", None, None),
-                &[Parameter::number(1), Parameter::number(2)],
-            )?;
-            insert_function(
-                connection,
                 "example_derived",
                 "derived",
                 ("number", Some("any"), None),
@@ -5568,6 +5561,7 @@ fn insert_derivation(
                 procedure_template_derived_arguments::derived_variable_namespace_id
                     .eq(tenant.namespace()),
                 procedure_template_derived_arguments::derived_variable_id.eq(variable),
+                procedure_template_derived_arguments::catalog_function_id.eq(function),
                 procedure_template_derived_arguments::position.eq(position),
                 procedure_template_derived_arguments::resource_namespace_id.eq(tenant.namespace()),
                 procedure_template_derived_arguments::resource_id.eq(template),
@@ -6666,7 +6660,7 @@ fn a_declared_choice_is_recorded() {
     assert_eq!(read_value(&mut replica, &tenant, run, value), text("red"));
 }
 
-/// Row T98.
+/// Rows T98 and T335.
 #[test]
 fn a_molecular_formula_is_recorded_only_when_it_parses() {
     let (mut replica, tenant, _, run, [variable]) =
@@ -9466,13 +9460,6 @@ fn a_device_asks_for_the_reason_of_a_missed_origin() {
     let (mut replica, tenant, model) = lookup_replica();
     let (origin, requirement, weighed, weight) = replica
         .deliver(|connection| {
-            insert_function(
-                connection,
-                "at_least",
-                "constraint",
-                ("boolean", None, None),
-                &[Parameter::number(1), Parameter::number(2)],
-            )?;
             let origin = insert_origin(connection, &tenant, model)?;
             let requirement =
                 insert_requirement(connection, &tenant, weight_requirement(&tenant, &origin))?;
@@ -9541,36 +9528,12 @@ fn a_device_asks_for_the_reason_of_a_missed_origin() {
     );
 }
 
-/// Inserts the catalog function `same_asset` over two assets.
-fn insert_same_asset(connection: &mut SqliteConnection) -> QueryResult<usize> {
-    let parameter = |position| {
-        Parameter { position, unit: None, unit_rule: None, unit_position: None, ratio_scale: None }
-    };
-    let result = ("boolean", None, None);
-    insert_function(connection, "same_asset", "constraint", result, &[parameter(1), parameter(2)])?;
-    let of_function = catalog_function_parameters::catalog_function_id.eq("same_asset");
-    let declared = catalog_function_parameters::table
-        .filter(of_function)
-        .select(catalog_function_parameters::id)
-        .load::<Uuid>(connection)?;
-    update(value_declarations::table.filter(value_declarations::id.eq_any(declared)))
-        .set((
-            value_declarations::value_kind_id.eq("asset"),
-            value_declarations::storage_id.eq(ValueStorage::Asset),
-        ))
-        .execute(connection)?;
-    update(catalog_function_parameters::table.filter(of_function))
-        .set(catalog_function_parameters::value_kind_id.eq("asset"))
-        .execute(connection)
-}
-
 /// Rows T343, T362, T371, T478 and T479.
 #[test]
 fn a_device_compares_the_origin_with_its_run() {
     let (mut replica, tenant, model) = lookup_replica();
     let (origin, requirement, sources, [animal, other], late) = replica
         .deliver(|connection| {
-            insert_same_asset(connection)?;
             let origin = insert_origin(connection, &tenant, model)?;
             let mut requirement = weight_requirement(&tenant, &origin);
             requirement.maximum_age = Some(3600);
@@ -11629,6 +11592,477 @@ fn a_reader_of_a_run_reads_its_child_runs_alone() {
     assert!(read.contains(&run.id) && !read.contains(&other.id));
     block_user(replica, tenant, reader.user());
     assert!(runs(replica).is_empty());
+}
+
+/// Calls `function` in `template` over `arguments`, as the value of `result`
+/// or as a constraint.
+fn insert_function_call(
+    connection: &mut SqliteConnection,
+    tenant: &Tenant,
+    template: Uuid,
+    result: Option<(Uuid, &str)>,
+    function: &str,
+    arguments: &[Uuid],
+) -> QueryResult<()> {
+    let Some((variable, result_kind)) = result else {
+        return insert_constraint(connection, tenant, template, function, arguments);
+    };
+    insert_derivation(connection, tenant, template, variable, function, arguments)?;
+    update(
+        procedure_template_derived_variables::table
+            .filter(procedure_template_derived_variables::variable_id.eq(variable)),
+    )
+    .set(procedure_template_derived_variables::result_kind_id.eq(result_kind))
+    .execute(connection)?;
+    Ok(())
+}
+
+/// Requires of `template` that `function` holds over the variables
+/// `arguments`.
+fn insert_constraint(
+    connection: &mut SqliteConnection,
+    tenant: &Tenant,
+    template: Uuid,
+    function: &str,
+    arguments: &[Uuid],
+) -> QueryResult<()> {
+    use aps::{procedure_template_constraint_arguments, procedure_template_constraints};
+
+    let constraint = Uuid::new_v4();
+    let namespace = tenant.namespace();
+    let organization = tenant.organization();
+    insert_into(procedure_template_constraints::table)
+        .values((
+            procedure_template_constraints::namespace_id.eq(namespace),
+            procedure_template_constraints::id.eq(constraint),
+            procedure_template_constraints::organization_namespace_id.eq(organization.namespace_id),
+            procedure_template_constraints::organization_id.eq(organization.id),
+            procedure_template_constraints::procedure_template_namespace_id.eq(namespace),
+            procedure_template_constraints::procedure_template_id.eq(template),
+            procedure_template_constraints::catalog_function_id.eq(function),
+        ))
+        .execute(connection)?;
+    for (position, argument) in (1_i32..).zip(arguments) {
+        insert_into(procedure_template_constraint_arguments::table)
+            .values((
+                procedure_template_constraint_arguments::namespace_id.eq(namespace),
+                procedure_template_constraint_arguments::id.eq(Uuid::new_v4()),
+                procedure_template_constraint_arguments::organization_namespace_id
+                    .eq(organization.namespace_id),
+                procedure_template_constraint_arguments::organization_id.eq(organization.id),
+                procedure_template_constraint_arguments::procedure_template_namespace_id
+                    .eq(namespace),
+                procedure_template_constraint_arguments::procedure_template_id.eq(template),
+                procedure_template_constraint_arguments::constraint_namespace_id.eq(namespace),
+                procedure_template_constraint_arguments::constraint_id.eq(constraint),
+                procedure_template_constraint_arguments::position.eq(position),
+                procedure_template_constraint_arguments::variable_namespace_id.eq(namespace),
+                procedure_template_constraint_arguments::variable_id.eq(*argument),
+                procedure_template_constraint_arguments::fixed.eq(false),
+            ))
+            .execute(connection)?;
+    }
+    Ok(())
+}
+
+/// The variables of a template calling a function, each with its unit and its
+/// quantity kind. `input` is an input, and every other one a local.
+const QUANTITIES: [(&str, &str, Option<&str>); 20] = [
+    ("grams", "g", Some("mass")),
+    ("milligrams", "mg", Some("mass")),
+    ("celsius", "Cel", Some("temperature")),
+    ("kelvin", "K", Some("temperature")),
+    ("millilitres", "mL", Some("volume")),
+    ("microlitres", "uL", Some("volume")),
+    ("fahrenheit", "[degF]", None),
+    ("acidity", "[pH]", None),
+    ("count", "1", None),
+    ("centimetres", "cm", Some("length")),
+    ("millimetres", "mm", Some("length")),
+    ("area", "cm2", None),
+    ("frequency", "/s", Some("frequency")),
+    ("dose rate", "/s", Some("dose_rate")),
+    ("slow dose rate", "/min", Some("dose_rate")),
+    ("mass", "g", Some("mass")),
+    ("volume", "mL", Some("volume")),
+    ("total dose rate", "/s", Some("dose_rate")),
+    ("temperature", "K", Some("temperature")),
+    ("input", "mg", Some("mass")),
+];
+
+/// A call of a function over variables named by `QUANTITIES`, by `flask`,
+/// `other flask`, `is dry` or by `weighed`, the mass a `for each` binds.
+#[derive(Debug)]
+enum Call<'a> {
+    Constraint(&'a str, &'a [&'a str]),
+    Derived(&'a str, &'a str, &'a [&'a str]),
+}
+
+/// Publishes a template making `call`.
+fn publish_call(
+    replica: &mut Replica,
+    tenant: &Tenant,
+    model: Uuid,
+    weigh: &Weighing,
+    call: &Call<'_>,
+) -> QueryResult<usize> {
+    let template = replica.deliver(|connection| {
+        let template = insert_template(connection, tenant, &format!("compute {}", Uuid::new_v4()))?;
+        let mut variables = std::collections::HashMap::new();
+        for (name, unit, quantity) in QUANTITIES {
+            let direction = if name == "input" { "input" } else { "local" };
+            let variable =
+                insert_number_variable(connection, tenant, template, name, direction, MILLIGRAMS)?;
+            let code = quantity
+                .map(|quantity| {
+                    aps::quantity_kinds::table
+                        .find(quantity)
+                        .select(aps::quantity_kinds::ucum_code)
+                        .first::<String>(connection)
+                })
+                .transpose()?;
+            update(value_declarations::table.find((
+                tenant.namespace(),
+                template,
+                tenant.namespace(),
+                variable,
+            )))
+            .set((
+                value_declarations::quantity_kind_id.eq(quantity),
+                value_declarations::ucum_code.eq(code),
+                value_declarations::unit.eq(unit),
+            ))
+            .execute(connection)?;
+            variables.insert(name, variable);
+        }
+        for name in ["flask", "other flask"] {
+            variables.insert(
+                name,
+                insert_asset_variable(connection, tenant, template, model, name, false)?,
+            );
+        }
+        let dry = insert_variable(
+            connection,
+            tenant,
+            template,
+            "is dry",
+            "boolean",
+            ValueStorage::Boolean,
+        )?;
+        set_direction(connection, tenant, template, dry, "local")?;
+        variables.insert("is dry", dry);
+        let tubes = insert_asset_variable(connection, tenant, template, model, "tubes", true)?;
+        let weighed =
+            insert_number_variable(connection, tenant, template, "weighed", "local", MILLIGRAMS)?;
+        variables.insert("weighed", weighed);
+        insert_call(
+            connection,
+            tenant,
+            template,
+            weigh.template,
+            0,
+            Some(tubes),
+            &[(weigh.tube, tubes), (weigh.mass, weighed)],
+        )?;
+        insert_failure_default(connection, tenant, template)?;
+        let (result, function, arguments) = match call {
+            Call::Constraint(function, arguments) => (None, function, arguments),
+            Call::Derived(result, function, arguments) => {
+                let kind = if *result == "is dry" { "boolean" } else { "number" };
+                (Some((variables[result], kind)), function, arguments)
+            }
+        };
+        let arguments = arguments.iter().map(|name| variables[name]).collect::<Vec<_>>();
+        insert_function_call(connection, tenant, template, result, function, &arguments)?;
+        Ok(template)
+    })?;
+    replica.write(|connection| publish_template(connection, tenant, template))
+}
+
+/// A published weighing and the named kind of the dose rates.
+fn replica_with_calls() -> (Replica, Tenant, Uuid, Weighing) {
+    let (mut replica, tenant, model) = lookup_replica();
+    let weigh = replica
+        .deliver(|connection| {
+            insert_into(aps::quantity_kinds::table)
+                .values((
+                    aps::quantity_kinds::id.eq("dose_rate"),
+                    aps::quantity_kinds::unit_symbol.eq("1/s"),
+                    aps::quantity_kinds::ucum_code.eq("/s"),
+                ))
+                .execute(connection)?;
+            insert_weighing(connection, &tenant, model, "weigh", false)
+        })
+        .expect("weighing");
+    (replica, tenant, model, weigh)
+}
+
+/// A device publishes a template whose calls fit their functions.
+///
+/// Rows T325, T326, T327, T328, T329, T330, T472, T618, T619, T620, T621, T622
+/// and T640.
+#[test]
+fn fitting_function_calls_are_published() {
+    let (mut replica, tenant, model, weigh) = replica_with_calls();
+    for call in [
+        Call::Constraint("same_asset", &["flask", "other flask"]),
+        Call::Derived("mass", "mean_of", &["weighed"]),
+        Call::Derived("mass", "sum", &["grams", "milligrams"]),
+        Call::Derived("area", "product", &["centimetres", "millimetres"]),
+        Call::Constraint("at_least", &["celsius", "kelvin"]),
+        Call::Constraint("at_most", &["celsius", "kelvin"]),
+        Call::Constraint("equals", &["celsius", "kelvin"]),
+        Call::Constraint("within_capacity", &["millilitres", "flask"]),
+        Call::Derived("mass", "product", &["grams", "count"]),
+        Call::Derived("total dose rate", "sum", &["dose rate", "slow dose rate"]),
+        Call::Derived("volume", "sum", &["millilitres", "microlitres"]),
+    ] {
+        if let Err(error) = publish_call(&mut replica, &tenant, model, &weigh, &call) {
+            panic!("{call:?}: {error}");
+        }
+    }
+}
+
+/// A device refuses a call over arguments or for a result its function does
+/// not take.
+///
+/// Rows T325, T326, T327, T328, T329 and T330.
+#[test]
+fn misfitting_function_calls_are_refused() {
+    let (mut replica, tenant, model, weigh) = replica_with_calls();
+    let result = "function has incompatible result or use";
+    let argument = "function argument is incompatible";
+    for (call, expected) in [
+        (Call::Constraint("mean_of", &["weighed"]), result),
+        (Call::Derived("is dry", "at_least", &["grams", "milligrams"]), result),
+        (Call::Derived("is dry", "sum", &["grams", "milligrams"]), result),
+        (
+            Call::Derived("input", "sum", &["grams", "milligrams"]),
+            "derived variable cannot be an input",
+        ),
+        (Call::Constraint("same_asset", &["flask", "milligrams"]), argument),
+        (Call::Derived("mass", "sum", &["grams", "is dry"]), argument),
+        (Call::Derived("mass", "sum", &["grams"]), argument),
+        (Call::Constraint("same_asset", &["flask", "other flask", "flask"]), argument),
+        (Call::Derived("mass", "sum", &["grams", "milligrams", "milligrams"]), argument),
+        (
+            Call::Derived("mass", "mean_of", &["grams"]),
+            "aggregate argument is not a for each output",
+        ),
+    ] {
+        match publish_call(&mut replica, &tenant, model, &weigh, &call) {
+            Err(error) => assert_message(error, expected),
+            Ok(_) => panic!("{call:?} is published"),
+        }
+    }
+}
+
+/// A device refuses a call whose units break the rule of the function.
+///
+/// Rows T472, T618, T619, T620, T621, T622 and T640.
+#[test]
+fn function_calls_over_incompatible_units_are_refused() {
+    let (mut replica, tenant, model, weigh) = replica_with_calls();
+    for call in [
+        Call::Derived("mass", "sum", &["grams", "millilitres"]),
+        Call::Derived("volume", "sum", &["grams", "milligrams"]),
+        Call::Constraint("at_least", &["celsius", "grams"]),
+        Call::Constraint("at_most", &["celsius", "grams"]),
+        Call::Constraint("equals", &["celsius", "grams"]),
+        Call::Constraint("within_capacity", &["grams", "flask"]),
+        Call::Derived("volume", "mean_of", &["weighed"]),
+        Call::Derived("mass", "product", &["grams", "celsius"]),
+        Call::Derived("mass", "product", &["grams", "acidity"]),
+        Call::Derived("mass", "product", &["centimetres", "millimetres"]),
+        Call::Derived("total dose rate", "sum", &["dose rate", "frequency"]),
+        Call::Derived("temperature", "sum", &["celsius", "kelvin"]),
+        Call::Derived("temperature", "sum", &["kelvin", "celsius"]),
+        Call::Derived("temperature", "sum", &["fahrenheit", "fahrenheit"]),
+        Call::Derived("temperature", "sum", &["acidity", "acidity"]),
+    ] {
+        match publish_call(&mut replica, &tenant, model, &weigh, &call) {
+            Err(error) => assert_message(error, "function argument units are incompatible"),
+            Ok(_) => panic!("{call:?} is published"),
+        }
+    }
+}
+
+/// A device compares a required weight in `mg` with a variable in `g` and
+/// refuses one in `K`.
+///
+/// Row T623.
+#[test]
+fn origin_conditions_follow_the_unit_rules() {
+    let (mut replica, tenant, model) = lookup_replica();
+    let origin = replica
+        .deliver(|connection| {
+            let origin = insert_origin(connection, &tenant, model)?;
+            let requirement =
+                insert_requirement(connection, &tenant, weight_requirement(&tenant, &origin))?;
+            let condition =
+                insert_condition(connection, &tenant, &origin, requirement, "at_least")?;
+            for (position, sources) in
+                [(1, (Some(origin.weight), None)), (2, (None, Some(origin.corrected)))]
+            {
+                insert_condition_argument(
+                    connection, &tenant, &origin, condition, position, sources,
+                )?;
+            }
+            publish_template(connection, &tenant, origin.required)?;
+            Ok(origin)
+        })
+        .expect("requirement on a weight");
+    let mut publish = |unit| {
+        replica
+            .deliver(|connection| {
+                set_unit(connection, &tenant, origin.requiring, origin.corrected, unit)
+            })
+            .expect("unit of the requiring variable");
+        replica.write(|connection| publish_template(connection, &tenant, origin.requiring))
+    };
+    assert_message(
+        publish(("temperature", "K", "K")).expect_err("a weight compared with a temperature"),
+        "function argument units are incompatible",
+    );
+    publish(("mass", "kg", "g")).expect("a weight compared with a mass in another unit");
+}
+
+/// A device completes a run over an asset of the chosen model, and refuses one
+/// over an asset of another.
+///
+/// Row T334.
+#[test]
+fn a_broken_constraint_stops_the_completion_of_a_run() {
+    let (mut replica, tenant, model) = lookup_replica();
+    let (template, [tube, design], [chosen, other], assets) = replica
+        .deliver(|connection| {
+            let chosen = insert_model(connection, &tenant, "small tube", Some(model))?;
+            let other = insert_model(connection, &tenant, "amber tube", Some(model))?;
+            insert_ancestor(connection, &tenant, model, model, None)?;
+            for descendant in [chosen, other] {
+                insert_ancestor(connection, &tenant, descendant, descendant, None)?;
+                insert_ancestor(connection, &tenant, descendant, model, Some(model))?;
+            }
+            let template = insert_template(connection, &tenant, "keep to the design")?;
+            let tube = insert_asset_variable(connection, &tenant, template, model, "tube", false)?;
+            let design = insert_declaration(
+                connection,
+                &tenant,
+                template,
+                TableKind::ProcedureTemplateVariables,
+                "asset_model",
+                ValueStorage::AssetModel,
+                Some((&tenant, model)),
+            )?;
+            insert_variable_row(connection, &tenant, template, design, "design")?;
+            insert_constraint(connection, &tenant, template, "descends_from", &[tube, design])?;
+            publish_template(connection, &tenant, template)?;
+            let assets = [
+                insert_asset(connection, &tenant, chosen, "small")?,
+                insert_asset(connection, &tenant, other, "amber")?,
+            ];
+            Ok((template, [tube, design], [chosen, other], assets))
+        })
+        .expect("template with a constraint");
+    let mut complete = |held: (Uuid, Uuid)| {
+        replica.write(|connection| {
+            let run = insert_run(connection, &tenant, template, None)?;
+            hold_asset(connection, &tenant, run, tube, held)?;
+            let reading = Reading { model: Some(chosen), ..Reading::default() };
+            let new = new_value(connection, &tenant, template, design, reading)?;
+            record_value(connection, &tenant, run, design, 1, &new)?;
+            complete_run(connection, &tenant, run)
+        })
+    };
+    complete((chosen, assets[0])).expect("run over a tube of the chosen design");
+    assert_message(
+        complete((other, assets[1])).expect_err("run over a tube of another design"),
+        "Constraint descends_from of procedure template keep to the design does not hold",
+    );
+}
+
+/// A device completes a transfer that fits the destination, and refuses one
+/// above its capacity. Without the property on the device it judges nothing.
+///
+/// Row T471.
+#[test]
+fn a_transfer_fits_the_capacity_of_its_destination() {
+    let (mut replica, tenant, model) = lookup_replica();
+    let (template, [destination, volume], [sized, unsized_model], [small, unknown]) = replica
+        .deliver(|connection| {
+            let sized = insert_model(connection, &tenant, "sized tube", Some(model))?;
+            let unsized_model = insert_model(connection, &tenant, "unsized tube", Some(model))?;
+            insert_ancestor(connection, &tenant, model, model, None)?;
+            for descendant in [sized, unsized_model] {
+                insert_ancestor(connection, &tenant, descendant, descendant, None)?;
+                insert_ancestor(connection, &tenant, descendant, model, Some(model))?;
+            }
+            let capacity =
+                insert_property(connection, &tenant, sized, "number", ValueStorage::Float)?;
+            let namespace = tenant.namespace();
+            update(
+                model_property_declarations::table.find((namespace, sized, namespace, capacity)),
+            )
+            .set(model_property_declarations::name.eq("volume"))
+            .execute(connection)?;
+            let declared = (namespace, sized, namespace, capacity);
+            let table = TableKind::ModelPropertyValues;
+            let value = insert_owned_number(connection, &tenant, sized, table, declared, 50.0)?;
+            insert_into(model_property_values::table)
+                .values((
+                    model_property_values::namespace_id.eq(namespace),
+                    model_property_values::id.eq(value),
+                    model_property_values::organization_namespace_id
+                        .eq(tenant.organization().namespace_id),
+                    model_property_values::organization_id.eq(tenant.organization().id),
+                    model_property_values::asset_model_namespace_id.eq(namespace),
+                    model_property_values::asset_model_id.eq(sized),
+                    model_property_values::declaration_namespace_id.eq(namespace),
+                    model_property_values::declaration_id.eq(capacity),
+                    model_property_values::declaration_model_namespace_id.eq(namespace),
+                    model_property_values::declaration_model_id.eq(sized),
+                ))
+                .execute(connection)?;
+            let template = insert_template(connection, &tenant, "transfer")?;
+            let destination =
+                insert_asset_variable(connection, &tenant, template, model, "destination", false)?;
+            let volume = insert_number_variable(
+                connection,
+                &tenant,
+                template,
+                "volume",
+                "input",
+                ("volume", "L", "mL"),
+            )?;
+            insert_constraint(
+                connection,
+                &tenant,
+                template,
+                "within_capacity",
+                &[volume, destination],
+            )?;
+            publish_template(connection, &tenant, template)?;
+            let assets = [
+                insert_asset(connection, &tenant, sized, "small")?,
+                insert_asset(connection, &tenant, unsized_model, "unknown")?,
+            ];
+            Ok((template, [destination, volume], [sized, unsized_model], assets))
+        })
+        .expect("template with a capacity check");
+    let mut transfer = |held: (Uuid, Uuid), reading: f64| {
+        replica.write(|connection| {
+            let run = insert_run(connection, &tenant, template, None)?;
+            hold_asset(connection, &tenant, run, destination, held)?;
+            record_number(connection, &tenant, run, volume, 1, reading)?;
+            complete_run(connection, &tenant, run)
+        })
+    };
+    transfer((sized, small), 40.0).expect("transfer below the capacity");
+    assert_message(
+        transfer((sized, small), 60.0).expect_err("transfer above the capacity"),
+        "Constraint within_capacity of procedure template transfer does not hold",
+    );
+    transfer((unsized_model, unknown), 60.0).expect("transfer without a known capacity");
 }
 
 /// Row T499.

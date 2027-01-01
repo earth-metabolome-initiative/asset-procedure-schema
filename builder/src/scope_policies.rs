@@ -58,11 +58,13 @@ const GUARD_READS: [GuardReads; 7] = [
         update: &[
             "asset_model_ancestors",
             "catalog_function_parameters",
+            "catalog_functions",
             "declaration_choices",
             "procedure_template_argument_values",
             "procedure_template_call_bindings",
             "procedure_template_constraint_argument_values",
             "procedure_template_constraint_arguments",
+            "procedure_template_constraints",
             "procedure_template_derived_arguments",
             "procedure_template_derived_variables",
             "procedure_template_origin_condition_arguments",

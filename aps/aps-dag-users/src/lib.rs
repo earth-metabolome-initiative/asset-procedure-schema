@@ -121,15 +121,15 @@ pub use aps_procedure_decisions::procedure_loop_decisions;
 #[doc(no_inline)]
 pub use aps_procedure_decisions::procedure_skip_decisions;
 #[doc(no_inline)]
-pub use aps_procedure_template_variables;
+pub use aps_procedure_template_origin_requirements;
 #[doc(no_inline)]
-pub use aps_procedure_template_variables::ProcedureOriginDeviation;
+pub use aps_procedure_template_origin_requirements::ProcedureOriginDeviation;
 #[doc(no_inline)]
-pub use aps_procedure_template_variables::ProcedureOriginFlag;
+pub use aps_procedure_template_origin_requirements::ProcedureOriginFlag;
 #[doc(no_inline)]
-pub use aps_procedure_template_variables::procedure_origin_deviations;
+pub use aps_procedure_template_origin_requirements::procedure_origin_deviations;
 #[doc(no_inline)]
-pub use aps_procedure_template_variables::procedure_origin_flags;
+pub use aps_procedure_template_origin_requirements::procedure_origin_flags;
 #[doc(no_inline)]
 pub use aps_procedure_values;
 #[doc(no_inline)]

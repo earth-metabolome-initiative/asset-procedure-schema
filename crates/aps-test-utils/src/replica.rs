@@ -53,7 +53,13 @@ fn setting_function(setting: &str) -> &'static str {
 }
 
 /// The functions of `pg_ucumber` the schema calls, which `ucumber` registers.
-const UCUM_FUNCTIONS: [&str; 3] = ["ucum_is_strict", "ucum_is_commensurable", "ucum_is_same_unit"];
+const UCUM_FUNCTIONS: [&str; 5] = [
+    "ucum_is_strict",
+    "ucum_is_commensurable",
+    "ucum_is_same_unit",
+    "ucum_is_ratio_scale",
+    "ucum_coherent_unit",
+];
 /// The function of the `molecular_formulas` extension the schema calls, which
 /// the crate of that name registers.
 const FORMULA_FUNCTION: &str = "must_be_molecular_formula";

@@ -783,11 +783,9 @@ pub use aps_procedure_template_constraints::ProcedureTemplateConstraintArgument;
 #[doc(no_inline)]
 pub use aps_procedure_template_constraints::ProcedureTemplateConstraintArgumentValue;
 #[doc(no_inline)]
-pub use aps_procedure_template_constraints::ProcedureTemplateOriginCondition;
+pub use aps_procedure_template_constraints::ProcedureTemplateDerivedArgument;
 #[doc(no_inline)]
-pub use aps_procedure_template_constraints::ProcedureTemplateOriginConditionArgument;
-#[doc(no_inline)]
-pub use aps_procedure_template_constraints::ProcedureTemplateOriginConditionValue;
+pub use aps_procedure_template_constraints::ProcedureTemplateDerivedVariable;
 #[doc(no_inline)]
 pub use aps_procedure_template_constraints::catalog_function_parameters;
 #[doc(no_inline)]
@@ -797,11 +795,39 @@ pub use aps_procedure_template_constraints::procedure_template_constraint_argume
 #[doc(no_inline)]
 pub use aps_procedure_template_constraints::procedure_template_constraints;
 #[doc(no_inline)]
-pub use aps_procedure_template_constraints::procedure_template_origin_condition_arguments;
+pub use aps_procedure_template_constraints::procedure_template_derived_arguments;
 #[doc(no_inline)]
-pub use aps_procedure_template_constraints::procedure_template_origin_condition_values;
+pub use aps_procedure_template_constraints::procedure_template_derived_variables;
 #[doc(no_inline)]
-pub use aps_procedure_template_constraints::procedure_template_origin_conditions;
+pub use aps_procedure_template_origin_requirements;
+#[doc(no_inline)]
+pub use aps_procedure_template_origin_requirements::OriginPresence;
+#[doc(no_inline)]
+pub use aps_procedure_template_origin_requirements::ProcedureOriginDeviation;
+#[doc(no_inline)]
+pub use aps_procedure_template_origin_requirements::ProcedureOriginFlag;
+#[doc(no_inline)]
+pub use aps_procedure_template_origin_requirements::ProcedureTemplateOriginCondition;
+#[doc(no_inline)]
+pub use aps_procedure_template_origin_requirements::ProcedureTemplateOriginConditionArgument;
+#[doc(no_inline)]
+pub use aps_procedure_template_origin_requirements::ProcedureTemplateOriginConditionValue;
+#[doc(no_inline)]
+pub use aps_procedure_template_origin_requirements::ProcedureTemplateOriginRequirement;
+#[doc(no_inline)]
+pub use aps_procedure_template_origin_requirements::origin_presences;
+#[doc(no_inline)]
+pub use aps_procedure_template_origin_requirements::procedure_origin_deviations;
+#[doc(no_inline)]
+pub use aps_procedure_template_origin_requirements::procedure_origin_flags;
+#[doc(no_inline)]
+pub use aps_procedure_template_origin_requirements::procedure_template_origin_condition_arguments;
+#[doc(no_inline)]
+pub use aps_procedure_template_origin_requirements::procedure_template_origin_condition_values;
+#[doc(no_inline)]
+pub use aps_procedure_template_origin_requirements::procedure_template_origin_conditions;
+#[doc(no_inline)]
+pub use aps_procedure_template_origin_requirements::procedure_template_origin_requirements;
 #[doc(no_inline)]
 pub use aps_procedure_template_step_alternatives;
 #[doc(no_inline)]
@@ -809,17 +835,25 @@ pub use aps_procedure_template_step_alternatives::AssetModelAncestor;
 #[doc(no_inline)]
 pub use aps_procedure_template_step_alternatives::ProcedureTemplateArgumentValue;
 #[doc(no_inline)]
+pub use aps_procedure_template_step_alternatives::ProcedureTemplateCallBinding;
+#[doc(no_inline)]
 pub use aps_procedure_template_step_alternatives::ProcedureTemplateSlotBinding;
 #[doc(no_inline)]
 pub use aps_procedure_template_step_alternatives::ProcedureTemplateStepAlternative;
 #[doc(no_inline)]
 pub use aps_procedure_template_step_alternatives::ProcedureTemplateStepParameter;
 #[doc(no_inline)]
+pub use aps_procedure_template_step_alternatives::ProcedureTemplateVariable;
+#[doc(no_inline)]
 pub use aps_procedure_template_step_alternatives::SlotRolePair;
+#[doc(no_inline)]
+pub use aps_procedure_template_step_alternatives::VariableDirection;
 #[doc(no_inline)]
 pub use aps_procedure_template_step_alternatives::asset_model_ancestors;
 #[doc(no_inline)]
 pub use aps_procedure_template_step_alternatives::procedure_template_argument_values;
+#[doc(no_inline)]
+pub use aps_procedure_template_step_alternatives::procedure_template_call_bindings;
 #[doc(no_inline)]
 pub use aps_procedure_template_step_alternatives::procedure_template_slot_bindings;
 #[doc(no_inline)]
@@ -827,7 +861,11 @@ pub use aps_procedure_template_step_alternatives::procedure_template_step_altern
 #[doc(no_inline)]
 pub use aps_procedure_template_step_alternatives::procedure_template_step_parameters;
 #[doc(no_inline)]
+pub use aps_procedure_template_step_alternatives::procedure_template_variables;
+#[doc(no_inline)]
 pub use aps_procedure_template_step_alternatives::slot_role_pairs;
+#[doc(no_inline)]
+pub use aps_procedure_template_step_alternatives::variable_directions;
 #[doc(no_inline)]
 pub use aps_procedure_template_steps;
 #[doc(no_inline)]
@@ -854,44 +892,6 @@ pub use aps_procedure_template_steps::procedure_template_steps;
 pub use aps_procedure_template_steps::statement_actions;
 #[doc(no_inline)]
 pub use aps_procedure_template_steps::step_cases;
-#[doc(no_inline)]
-pub use aps_procedure_template_variables;
-#[doc(no_inline)]
-pub use aps_procedure_template_variables::OriginPresence;
-#[doc(no_inline)]
-pub use aps_procedure_template_variables::ProcedureOriginDeviation;
-#[doc(no_inline)]
-pub use aps_procedure_template_variables::ProcedureOriginFlag;
-#[doc(no_inline)]
-pub use aps_procedure_template_variables::ProcedureTemplateCallBinding;
-#[doc(no_inline)]
-pub use aps_procedure_template_variables::ProcedureTemplateDerivedArgument;
-#[doc(no_inline)]
-pub use aps_procedure_template_variables::ProcedureTemplateDerivedVariable;
-#[doc(no_inline)]
-pub use aps_procedure_template_variables::ProcedureTemplateOriginRequirement;
-#[doc(no_inline)]
-pub use aps_procedure_template_variables::ProcedureTemplateVariable;
-#[doc(no_inline)]
-pub use aps_procedure_template_variables::VariableDirection;
-#[doc(no_inline)]
-pub use aps_procedure_template_variables::origin_presences;
-#[doc(no_inline)]
-pub use aps_procedure_template_variables::procedure_origin_deviations;
-#[doc(no_inline)]
-pub use aps_procedure_template_variables::procedure_origin_flags;
-#[doc(no_inline)]
-pub use aps_procedure_template_variables::procedure_template_call_bindings;
-#[doc(no_inline)]
-pub use aps_procedure_template_variables::procedure_template_derived_arguments;
-#[doc(no_inline)]
-pub use aps_procedure_template_variables::procedure_template_derived_variables;
-#[doc(no_inline)]
-pub use aps_procedure_template_variables::procedure_template_origin_requirements;
-#[doc(no_inline)]
-pub use aps_procedure_template_variables::procedure_template_variables;
-#[doc(no_inline)]
-pub use aps_procedure_template_variables::variable_directions;
 #[doc(no_inline)]
 pub use aps_procedure_templates;
 #[doc(no_inline)]

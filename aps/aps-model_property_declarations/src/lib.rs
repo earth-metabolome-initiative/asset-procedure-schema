@@ -1484,13 +1484,13 @@ pub mod procedure_template_property_variables_model {
                 reading_direction_id
             ),
             (
-                ::aps_procedure_template_variables::procedure_template_variables::namespace_id,
-                ::aps_procedure_template_variables::procedure_template_variables::id,
-                ::aps_procedure_template_variables::procedure_template_variables::procedure_template_namespace_id,
-                ::aps_procedure_template_variables::procedure_template_variables::procedure_template_id,
-                ::aps_procedure_template_variables::procedure_template_variables::organization_namespace_id,
-                ::aps_procedure_template_variables::procedure_template_variables::organization_id,
-                ::aps_procedure_template_variables::procedure_template_variables::direction_id
+                ::aps_procedure_template_step_alternatives::procedure_template_variables::namespace_id,
+                ::aps_procedure_template_step_alternatives::procedure_template_variables::id,
+                ::aps_procedure_template_step_alternatives::procedure_template_variables::procedure_template_namespace_id,
+                ::aps_procedure_template_step_alternatives::procedure_template_variables::procedure_template_id,
+                ::aps_procedure_template_step_alternatives::procedure_template_variables::organization_namespace_id,
+                ::aps_procedure_template_step_alternatives::procedure_template_variables::organization_id,
+                ::aps_procedure_template_step_alternatives::procedure_template_variables::direction_id
             )
         )
     )]
@@ -1877,7 +1877,7 @@ pub mod procedure_template_property_variables_model {
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         procedure_template_property_variables,
-        ::aps_procedure_template_variables::procedure_template_variables
+        ::aps_procedure_template_step_alternatives::procedure_template_variables
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         procedure_template_property_variables,

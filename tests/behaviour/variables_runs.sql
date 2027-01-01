@@ -2,7 +2,7 @@
 SET search_path = public, test_tools;
 BEGIN;
 \ir ../fixture.sql
-SELECT plan(926);
+SELECT plan(941);
 
 -- A scan model and one scan, whose file the founder attaches before the scan names it.
 SELECT pg_temp.new_model('d1000000-0000-7000-8000-000000000001', 'scan model', NULL, 'digital_asset_models');
@@ -380,7 +380,7 @@ SELECT is((SELECT text_value FROM public.values WHERE id = pg_temp.u('a1', 4)), 
 SELECT is((SELECT instant_value FROM public.values WHERE id = pg_temp.u('a1', 5)), now() + interval '5 minutes', 'T100 T111 a checked calibration instant at the clock bound round trips');
 SELECT is((SELECT postgis.ST_AsText(point_value::postgis.geometry) FROM public.values WHERE id = pg_temp.u('a1', 6)), 'POINT(9 45)', 'T104 the sampling location retains its coordinates');
 SELECT is((SELECT uuid_value FROM public.values WHERE id = pg_temp.u('a1', 7)), pg_temp.u('ef', 1), 'T105 the external identifier round trips');
-SELECT is((SELECT text_value FROM public.values WHERE id = pg_temp.u('a1', 8)), 'C6H12O6', 'T34 T98 the molecular formula round trips');
+SELECT is((SELECT text_value FROM public.values WHERE id = pg_temp.u('a1', 8)), 'C6H12O6', 'T34 T98 T335 the molecular formula round trips');
 SELECT is((SELECT text_value FROM public.values WHERE id = pg_temp.u('a1', 9)), 'blue', 'T99 the declared colour round trips');
 SELECT is((SELECT text_value FROM public.values WHERE id = pg_temp.u('a1', 10)),
   '[{"time":0,"B":5},{"time":1,"B":20},{"time":2,"B":80},{"time":3,"B":5}]', 'T435 the four gradient rows retain their written text');
@@ -408,7 +408,7 @@ SELECT pg_temp.refused_value(1, '{"float_value":"Infinity"}', 'values_float_fini
 SELECT pg_temp.refused_value(1, '{"float_value":"NaN"}', 'values_float_finite', 'T95 a number that is not a number is refused');
 SELECT pg_temp.refused_value(4, '{"text_value":"tubes"}', 'values_text_length', 'T96 a text longer than its declared maximum is refused');
 SELECT pg_temp.refused_value(10, '{"text_value":"[1, 2"}', 'values_json', 'T435 a text that is no JSON is refused under the kind json');
-SELECT pg_temp.refused_value(8, '{"text_value":"C6H12Ox"}', 'values_molecular_formula', 'T98 a text that is no molecular formula is refused under its kind');
+SELECT pg_temp.refused_value(8, '{"text_value":"C6H12Ox"}', 'values_molecular_formula', 'T98 T335 a text that is no molecular formula is refused under its kind');
 SELECT pg_temp.refused_value(4, '{"text_value":"tube","maximum_length":null}', 'values_kind_metadata', 'T106 a text without the copied maximum length is refused');
 SELECT pg_temp.refused_value(1, '{"float_value":1,"maximum_length":4}', 'values_kind_metadata', 'T106 a number with a maximum length is refused');
 SELECT pg_temp.refused_value(5, '{"instant_value":"2026-01-01T00:00:00Z","clock_checked":null}', 'values_kind_metadata', 'T106 an instant without the copied clock flag is refused');
@@ -1956,21 +1956,6 @@ ROLLBACK TO shared_assets;
 
 -- The origin of what a run takes, judged when it completes by the runs its performer reads. The server flags a strict requirement missed without a reason.
 SAVEPOINT origins;
-INSERT INTO catalog_functions (id, result_kind_id, use_id, label, description, owner_namespace_id, owner_id)
-  SELECT function_id, 'boolean', 'constraint', function_id, 'Compares two arguments.', 'bc3cf2e2-768c-4af9-bf86-65f23378a212', pg_temp.u('c5', 9300 + number)
-    FROM (VALUES (1, 'same_asset'), (2, 'is_asset'), (3, 'descends_from'), (4, 'at_least'), (5, 'at_most'), (6, 'equals')) listed(number, function_id);
-INSERT INTO value_declarations (namespace_id, id, owner_namespace_id, owner_id, table_name_id, value_kind_id, storage_id, minimum_float, maximum_float)
-  SELECT 'bc3cf2e2-768c-4af9-bf86-65f23378a212', pg_temp.u('c5', 93000 + 10 * number + place), 'bc3cf2e2-768c-4af9-bf86-65f23378a212', pg_temp.u('c5', 9300 + number), 'catalog_function_parameters',
-      kinds[place], CASE kinds[place] WHEN 'number' THEN 'float' ELSE kinds[place] END::public.value_storage, CASE kinds[place] WHEN 'number' THEN '-Infinity'::DOUBLE PRECISION END, CASE kinds[place] WHEN 'number' THEN 'Infinity'::DOUBLE PRECISION END
-    FROM (VALUES (1, ARRAY['asset', 'asset']), (2, ARRAY['asset', 'asset']), (3, ARRAY['asset', 'asset_model']), (4, ARRAY['number', 'number']), (5, ARRAY['number', 'number']), (6, ARRAY['number', 'number'])) listed(number, kinds),
-      generate_series(1, 2) place;
-INSERT INTO catalog_function_parameters (owner_namespace_id, owner_id, namespace_id, id, catalog_function_id, position, name, label, description, value_kind_id, unit_rule_id, unit_position, ratio_scale)
-  SELECT declared.owner_namespace_id, declared.owner_id, declared.namespace_id, declared.id, function.id, place, 'argument ' || place, 'Argument', 'What the function compares.', declared.value_kind_id,
-      CASE WHEN declared.value_kind_id = 'number' THEN CASE place WHEN 1 THEN 'any' ELSE 'parameter' END END, CASE WHEN declared.value_kind_id = 'number' AND place = 2 THEN 1 END,
-      CASE WHEN declared.value_kind_id = 'number' THEN FALSE END
-    FROM catalog_functions function JOIN value_declarations declared ON declared.owner_id = function.owner_id
-    CROSS JOIN LATERAL (SELECT right(declared.id::TEXT, 1)::INTEGER) numbered(place)
-    WHERE function.id IN ('same_asset', 'is_asset', 'descends_from', 'at_least', 'at_most', 'equals');
 CREATE FUNCTION pg_temp.holds_asset(number INTEGER, template INTEGER, variable_name TEXT, direction TEXT, role TEXT, model INTEGER DEFAULT 1) RETURNS VOID LANGUAGE sql AS $$
   SELECT pg_temp.variable(number, template, variable_name, direction, jsonb_build_object('value_kind_id', 'asset', 'storage_id', 'asset', 'role_id', role, 'requires_asset', false, 'nullable', direction = 'output')
     || pg_temp.key('asset_model', pg_temp.u('d2', model)))
@@ -2478,6 +2463,104 @@ SELECT throws_like($$UPDATE procedure_origin_flags SET person_id = '10000000-000
 ROLLBACK TO blinding;
 SET CONSTRAINTS ALL DEFERRED;
 SELECT pg_temp.act('10000000-0000-7000-8000-000000000001');
+-- The constraints of a template, judged when its run completes.
+SELECT pg_temp.act('10000000-0000-7000-8000-000000000001');
+SAVEPOINT constraints;
+-- Requires of `template` that `function_id` holds over its variable `subject` and `compared`, another variable or a fixed value.
+CREATE FUNCTION pg_temp.constrains(template INTEGER, function_id TEXT, subject INTEGER, compared INTEGER DEFAULT NULL, fixed JSONB DEFAULT NULL) RETURNS VOID LANGUAGE plpgsql AS $$
+DECLARE
+  shared JSONB := pg_temp.key('procedure_template', pg_temp.u('cb', template)) || pg_temp.key('constraint', pg_temp.u('b5', template));
+BEGIN
+  PERFORM pg_temp.insert_row('procedure_template_constraints', pg_temp.entity(pg_temp.u('b5', template)) || pg_temp.key('procedure_template', pg_temp.u('cb', template)) || jsonb_build_object('catalog_function_id', function_id));
+  PERFORM pg_temp.insert_row('procedure_template_constraint_arguments', pg_temp.entity(pg_temp.u('b5', 10 * template + 1)) || shared || pg_temp.key('variable', pg_temp.u('b1', subject)) || '{"position":1,"fixed":false}');
+  PERFORM pg_temp.insert_row('procedure_template_constraint_arguments', pg_temp.entity(pg_temp.u('b5', 10 * template + 2)) || shared
+    || CASE WHEN compared IS NOT NULL THEN pg_temp.key('variable', pg_temp.u('b1', compared)) ELSE '{}' END || jsonb_build_object('position', 2, 'fixed', compared IS NULL));
+  IF compared IS NULL THEN
+    PERFORM pg_temp.value(pg_temp.u('a1', 10 * template), bound.id, pg_temp.u('cb', template), 'procedure_template_constraint_argument_values', fixed),
+        pg_temp.insert_row('procedure_template_constraint_argument_values', pg_temp.entity(pg_temp.u('a1', 10 * template)) || shared
+          || jsonb_build_object('declaration_owner_namespace_id', bound.owner_namespace_id, 'declaration_owner_id', bound.owner_id, 'declaration_namespace_id', bound.namespace_id, 'declaration_id', bound.id,
+            'catalog_function_id', function_id, 'position', 2))
+      FROM catalog_function_parameters bound WHERE bound.catalog_function_id = function_id AND bound.position = 2;
+  END IF;
+END
+$$;
+-- A transfer of `volume` into `destination`, completed.
+CREATE FUNCTION pg_temp.transfers(run INTEGER, destination INTEGER, volume DOUBLE PRECISION) RETURNS TEXT LANGUAGE plpgsql AS $$
+BEGIN
+  PERFORM pg_temp.start_run(pg_temp.u('cc', run), pg_temp.u('cb', 9902), 'in_progress', NULL, NULL);
+  PERFORM pg_temp.takes(10 * run + 1, run, 99021, destination);
+  PERFORM pg_temp.record(10 * run + 2, run, 99022, 1, jsonb_build_object('float_value', volume));
+  RETURN pg_temp.judged(run);
+END
+$$;
+-- The outcome of pass `pass` of `asset` in the run `caller`.
+CREATE FUNCTION pg_temp.repeats(number INTEGER, caller INTEGER, asset INTEGER, pass BIGINT, outcome TEXT) RETURNS VOID LANGUAGE sql AS $$
+  SELECT pg_temp.insert_row('procedure_decisions', pg_temp.entity(pg_temp.u('de', number)) || pg_temp.key('parent_procedure', pg_temp.u('cc', caller)) || pg_temp.key('parent_template', pg_temp.u('cb', 9904)) || pg_temp.key('step', pg_temp.u('b3', 9904))
+      || pg_temp.key('for_each_value', pg_temp.u('a1', 10 * caller)) || pg_temp.key('for_each_asset', pg_temp.u('da', asset))
+      || jsonb_build_object('decision_kind_id', 'loop', 'iteration', pass, 'attempt', 1, 'decided_by_id', '10000000-0000-7000-8000-000000000001', 'decided_at', now())),
+    pg_temp.insert_row('procedure_loop_decisions', pg_temp.entity(pg_temp.u('de', number)) || pg_temp.key('parent_procedure', pg_temp.u('cc', caller)) || jsonb_build_object('outcome_id', outcome))
+$$;
+-- The sample `asset` of the collection of `caller`, filled with `filled` where its own limit is `allowed`.
+CREATE FUNCTION pg_temp.fills(run INTEGER, caller INTEGER, asset INTEGER, filled DOUBLE PRECISION, allowed DOUBLE PRECISION, pass BIGINT DEFAULT 1) RETURNS VOID LANGUAGE sql AS $$
+  SELECT pg_temp.start_run(pg_temp.u('cc', run), pg_temp.u('cb', 9903), 'in_progress', pg_temp.u('cc', caller), pg_temp.u('b3', 9904), pass);
+  UPDATE procedures SET for_each_value_namespace_id = '30000000-0000-7000-8000-000000000001', for_each_value_id = pg_temp.u('a1', 10 * caller),
+    for_each_asset_namespace_id = '30000000-0000-7000-8000-000000000001', for_each_asset_id = pg_temp.u('da', asset) WHERE id = pg_temp.u('cc', run);
+  SELECT pg_temp.record(10 * run + 1, run, 99032, 1, jsonb_build_object('float_value', filled)), pg_temp.record(10 * run + 2, run, 99033, 1, jsonb_build_object('float_value', allowed));
+  SELECT pg_temp.complete(run)
+$$;
+SELECT lives_ok($$
+  SET LOCAL ROLE authenticated;
+  SELECT pg_temp.new_model(pg_temp.u('d2', 9901), 'stock tube', NULL);
+  SELECT pg_temp.new_model(pg_temp.u('d2', 9902), 'small stock tube', pg_temp.u('d2', 9901)), pg_temp.new_model(pg_temp.u('d2', 9904), 'amber stock tube', pg_temp.u('d2', 9901));
+  RESET ROLE;
+  SELECT pg_temp.declare(pg_temp.u('b6', 9901), pg_temp.u('d2', 9901), 'model_property_declarations', '{"value_kind_id":"number","storage_id":"float","unit":"mL","quantity_kind_id":"volume","minimum_float":0,"maximum_float":1}');
+  SELECT pg_temp.insert_row('model_property_declarations', pg_temp.entity(pg_temp.u('b6', 9901)) || pg_temp.key('model', pg_temp.u('d2', 9901)) || '{"name":"volume"}');
+  SELECT pg_temp.value(pg_temp.u('a1', number), pg_temp.u('b6', 9901), pg_temp.u('d2', number), 'model_property_values', jsonb_build_object('float_value', volume)),
+    pg_temp.insert_row('model_property_values', pg_temp.entity(pg_temp.u('a1', number)) || pg_temp.key('asset_model', pg_temp.u('d2', number)) || pg_temp.key('declaration', pg_temp.u('b6', 9901)) || pg_temp.key('declaration_model', pg_temp.u('d2', 9901)))
+    FROM (VALUES (9901, 0.00005), (9902, 0.00002)) stated(number, volume);
+  SET LOCAL ROLE authenticated;
+  SELECT pg_temp.new_asset(pg_temp.u('da', 9901), 'stock tube', pg_temp.u('d2', 9901)), pg_temp.new_asset(pg_temp.u('da', 9902), 'small tube', pg_temp.u('d2', 9902)), pg_temp.new_asset(pg_temp.u('da', 9904), 'amber tube', pg_temp.u('d2', 9904));
+  SELECT pg_temp.new_template(pg_temp.u('cb', number), name) FROM (VALUES (9901, 'keep to small tubes'), (9902, 'transfer'), (9903, 'fill one tube'), (9904, 'fill the tubes')) templates(number, name);
+  RESET ROLE;
+  SELECT pg_temp.holds_asset(99011, 9901, 'tube', 'input', 'input', 9901), pg_temp.constrains(9901, 'descends_from', 99011, NULL, pg_temp.key('bound_asset_model', pg_temp.u('d2', 9902)));
+  SELECT pg_temp.holds_asset(99021, 9902, 'destination', 'input', 'input', 9901), pg_temp.holds_number(99022, 9902, 'volume', 'input', 'mL'), pg_temp.constrains(9902, 'within_capacity', 99022, 99021);
+  SELECT pg_temp.holds_asset(99031, 9903, 'tube', 'input', 'input', 9901), pg_temp.holds_number(99032, 9903, 'filled', 'output', 'mg'), pg_temp.holds_number(99033, 9903, 'allowed', 'output', 'mg');
+  SELECT pg_temp.variable(99041, 9904, 'tubes', 'input', '{"value_kind_id":"asset_collection","storage_id":"asset_collection","role_id":"input","minimum_count":1,"maximum_count":14,"shortfall_fails":false}' || pg_temp.key('asset_model', pg_temp.u('d2', 9901)));
+  SELECT pg_temp.holds_number(99042, 9904, 'filled', 'output', 'mg'), pg_temp.holds_number(99043, 9904, 'allowed', 'output', 'mg'), pg_temp.constrains(9904, 'at_most', 99042, 99043);
+  UPDATE procedure_templates SET state_id = 'published' WHERE id = pg_temp.u('cb', 9903);
+  SET LOCAL ROLE authenticated;
+  SELECT pg_temp.new_step(pg_temp.u('b3', 9904), pg_temp.u('cb', 9904), pg_temp.u('cb', 9903), 'fill', 0);
+  RESET ROLE;
+  SELECT pg_temp.iterate(9904, 9904, 99041), pg_temp.bind(9941, 9904, 99031, 99041), pg_temp.bind(9942, 9904, 99032, 99042), pg_temp.bind(9943, 9904, 99033, 99043);
+  UPDATE procedure_template_steps SET repeated = TRUE WHERE id = pg_temp.u('b3', 9904);
+  UPDATE procedure_templates SET state_id = 'published' WHERE id IN (pg_temp.u('cb', 9901), pg_temp.u('cb', 9902), pg_temp.u('cb', 9904));
+  SET CONSTRAINTS ALL IMMEDIATE$$, 'templates with constraints are published');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT lives_ok('SELECT pg_temp.over_asset(9901, 9901, 9902)', 'T334 a run over a tube of the required model completes');
+SELECT throws_ok('SELECT pg_temp.over_asset(9902, 9901, 9904)', '23514', 'Constraint descends_from of procedure template keep to small tubes does not hold', 'T334 refuses a run over a tube of an unrelated model');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT lives_ok('SELECT pg_temp.transfers(9911, 9901, 0.00004)', 'T471 a transfer of 40 mL into a tube of 50 mL completes');
+SELECT throws_ok('SELECT pg_temp.transfers(9912, 9901, 0.00006)', '23514', 'Constraint within_capacity of procedure template transfer does not hold', 'T471 refuses a transfer above the capacity of the destination');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_ok('SELECT pg_temp.transfers(9913, 9902, 0.00004)', '23514', 'Constraint within_capacity of procedure template transfer does not hold', 'T471 the capacity of the model itself stands before the one of a model above');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT lives_ok('SELECT pg_temp.transfers(9914, 9904, 0.00004)', 'T471 a model without a capacity of its own takes the one of the model above');
+SELECT throws_ok('SELECT pg_temp.transfers(9915, 9904, 0.00006)', '23514', 'Constraint within_capacity of procedure template transfer does not hold', 'T471 refuses a transfer above the capacity of the model above');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT lives_ok($$SELECT pg_temp.start_run(pg_temp.u('cc', 9916), pg_temp.u('cb', 9902), 'in_progress', NULL, NULL), pg_temp.takes(99161, 9916, 99021, 9901), pg_temp.record(99162, 9916, 99022, 1, '{"float_value":0.00006}'), pg_temp.record(99163, 9916, 99022, 2, '{"float_value":0.00004}');
+  SELECT pg_temp.insert_row('procedure_value_corrections', pg_temp.entity(pg_temp.u('ac', 9916)) || pg_temp.key('procedure', pg_temp.u('cc', 9916)) || pg_temp.key('variable', pg_temp.u('b1', 99022)) || '{"version":2,"reason":"The pipette was misread.","flips_decisions":false}')$$, 'a transferred volume is typed again');
+SELECT lives_ok('SELECT pg_temp.judged(9916)', 'T334 a constraint is judged on the current version of a value');
+SELECT lives_ok($$SELECT pg_temp.start_run(pg_temp.u('cc', caller), pg_temp.u('cb', 9904), 'in_progress', NULL, NULL), pg_temp.record(10 * caller, caller, 99041, 1, '{}'), pg_temp.element(10 * caller, 9901, 1), pg_temp.element(10 * caller, 9902, 2) FROM (VALUES (9921), (9922), (9931)) callers(caller);
+  SELECT pg_temp.fills(9923, 9921, 9901, 10, 20), pg_temp.fills(9924, 9921, 9902, 30, 40), pg_temp.fills(9925, 9922, 9901, 10, 40), pg_temp.fills(9926, 9922, 9902, 30, 20),
+    pg_temp.fills(9932, 9931, 9901, 30, 20), pg_temp.fills(9933, 9931, 9902, 30, 40), pg_temp.repeats(9931, 9931, 9901, 1, 'again'), pg_temp.fills(9934, 9931, 9901, 10, 20, 2);
+  SELECT pg_temp.repeats(10 * caller + tube, caller, 9900 + tube, CASE WHEN caller = 9931 AND tube = 1 THEN 2 ELSE 1 END, 'done') FROM (VALUES (9921), (9922), (9931)) callers(caller), (VALUES (1), (2)) tubes(tube)$$, 'two tubes are filled in each of three runs, one of them twice');
+SELECT lives_ok('SELECT pg_temp.judged(9921)', 'T334 two values made per sample are compared within the sample');
+SELECT throws_ok('SELECT pg_temp.judged(9922)', '23514', 'Constraint at_most of procedure template fill the tubes does not hold', 'T334 refuses a run where one sample breaks the constraint');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT lives_ok('SELECT pg_temp.judged(9931)', 'T334 a loop is judged on its last pass');
+SELECT is((SELECT count(*) FROM procedures WHERE id IN (pg_temp.u('cc', 9901), pg_temp.u('cc', 9911), pg_temp.u('cc', 9914), pg_temp.u('cc', 9916), pg_temp.u('cc', 9921), pg_temp.u('cc', 9931)) AND status_id = 'completed'), 6::BIGINT, 'T334 the runs that keep their constraints are completed');
+ROLLBACK TO constraints;
+SET CONSTRAINTS ALL DEFERRED;
 ROLLBACK TO origins;
 SET CONSTRAINTS ALL DEFERRED;
 

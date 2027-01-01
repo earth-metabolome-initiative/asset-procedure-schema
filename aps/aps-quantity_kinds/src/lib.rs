@@ -1376,7 +1376,8 @@ pub mod quantity_kinds_model {
         id: String,
         /// Symbol displayed beside a stored value.
         unit_symbol: String,
-        /// UCUM code of the stored unit.
+        /// UCUM code of a unit that measures the kind. A number is stored in
+        /// the coherent SI unit of its declaration.
         ucum_code: String,
     }
     ::diesel_builders::prelude::unique_index!(quantity_kinds::id, quantity_kinds::ucum_code);
@@ -1821,7 +1822,8 @@ pub mod value_declarations_model {
         /// UCUM code copied from the named quantity kind.
         #[infallible]
         ucum_code: Option<String>,
-        /// UCUM code of the unit a number is held in.
+        /// UCUM code of the unit a number is entered and shown in. The number
+        /// is stored in the coherent SI unit of this one.
         unit: Option<String>,
         #[table_model(generated)]
         unit_text: String,

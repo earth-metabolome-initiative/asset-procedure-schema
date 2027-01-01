@@ -5117,15 +5117,17 @@ WHERE taken.float_value IS NOT DISTINCT FROM given.float_value AND taken.integer
     AND taken.instant_value IS NOT DISTINCT FROM given.instant_value AND taken.uuid_value IS NOT DISTINCT FROM given.uuid_value;
 COMMENT ON VIEW passed_values IS 'Each recorded input that equals the value its call passed, with that value, which shares its origin.';
 
--- What each variable of a run holds, in the current version, with its name and unit and the model of an asset.
+-- What each variable of a run holds, in the current version, with its name and the model of an asset. A value made inside a loop or for a sample names its pass and its sample.
 CREATE VIEW procedure_readings WITH (security_invoker = true) AS
-SELECT held.procedure_namespace_id, held.procedure_id, variable.name, declaration.unit, held.asset_namespace_id, held.asset_id,
-    held.asset_model_namespace_id, held.asset_model_id, held.float_value, held.integer_value, held.boolean_value, held.text_value
+SELECT held.procedure_namespace_id, held.procedure_id, variable.name, held.asset_namespace_id, held.asset_id,
+    held.asset_model_namespace_id, held.asset_model_id, held.float_value,
+    held.variable_namespace_id, held.variable_id, held.sample_asset_namespace_id, held.sample_asset_id, held.iteration
 FROM (
     SELECT frame.procedure_namespace_id, frame.procedure_id, frame.variable_namespace_id, frame.variable_id,
+        frame.sample_asset_namespace_id, frame.sample_asset_id, frame.iteration,
         stored.bound_asset_namespace_id AS asset_namespace_id, stored.bound_asset_id AS asset_id,
         stored.bound_asset_model_namespace_id AS asset_model_namespace_id, stored.bound_asset_model_id AS asset_model_id,
-        stored.float_value, stored.integer_value, stored.boolean_value, stored.text_value
+        stored.float_value
     FROM public.frame_values frame
     JOIN public.values stored ON (stored.resource_namespace_id, stored.resource_id, stored.namespace_id, stored.id)
         = (frame.value_resource_namespace_id, frame.value_resource_id, frame.value_namespace_id, frame.value_id)
@@ -5136,8 +5138,8 @@ FROM (
         WHERE (current.procedure_namespace_id, current.procedure_id, current.namespace_id, current.id)
             = (frame.value_resource_namespace_id, frame.value_resource_id, frame.value_namespace_id, frame.value_id))
     UNION ALL
-    SELECT run.namespace_id, run.id, binding.child_variable_namespace_id, binding.child_variable_id,
-        sample.namespace_id, sample.id, sample.model_namespace_id, sample.model_id, NULL::DOUBLE PRECISION, NULL::BIGINT, NULL::BOOLEAN, NULL::TEXT
+    SELECT run.namespace_id, run.id, binding.child_variable_namespace_id, binding.child_variable_id, NULL::UUID, NULL::UUID, NULL::BIGINT,
+        sample.namespace_id, sample.id, sample.model_namespace_id, sample.model_id, NULL::DOUBLE PRECISION
     FROM public.procedures run
     JOIN public.assets sample ON (sample.namespace_id, sample.id) = (run.for_each_asset_namespace_id, run.for_each_asset_id)
     JOIN public.procedure_template_steps step ON (step.parent_template_namespace_id, step.parent_template_id, step.namespace_id, step.id)
@@ -5149,16 +5151,132 @@ FROM (
 ) held
 JOIN public.procedures run ON (run.namespace_id, run.id) = (held.procedure_namespace_id, held.procedure_id)
 JOIN public.procedure_template_variables variable ON (variable.procedure_template_namespace_id, variable.procedure_template_id, variable.namespace_id, variable.id)
-    = (run.procedure_template_namespace_id, run.procedure_template_id, held.variable_namespace_id, held.variable_id)
-JOIN public.value_declarations declaration ON (declaration.owner_namespace_id, declaration.owner_id, declaration.namespace_id, declaration.id)
     = (run.procedure_template_namespace_id, run.procedure_template_id, held.variable_namespace_id, held.variable_id);
 COMMENT ON VIEW procedure_readings IS 'What each variable of a run holds in its current version, the sample the run is for included.';
 
 REVOKE ALL ON passed_values, procedure_readings FROM PUBLIC;
 GRANT SELECT ON passed_values, procedure_readings TO authenticated, bot_installation, delegated;
+GRANT SELECT ON procedure_readings, model_property_values TO aps_writer;
+
+-- Whether a function of the catalog usable as a constraint holds over two arguments, numbers compared in the SI unit they are stored in. NULL while an argument is unknown.
+CREATE FUNCTION constraint_holds(judged_function_id TEXT, subject_float DOUBLE PRECISION, subject_asset_namespace_id UUID, subject_asset_id UUID, subject_model_namespace_id UUID, subject_model_id UUID,
+    bound_float DOUBLE PRECISION, bound_asset_namespace_id UUID, bound_asset_id UUID, bound_model_namespace_id UUID, bound_model_id UUID) RETURNS BOOLEAN
+LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
+    SELECT CASE
+        WHEN judged_function_id = 'at_least' THEN subject_float >= bound_float
+        WHEN judged_function_id = 'at_most' THEN subject_float <= bound_float
+        WHEN judged_function_id = 'equals' THEN subject_float = bound_float
+        WHEN judged_function_id IN ('same_asset', 'is_asset') THEN (subject_asset_namespace_id, subject_asset_id) = (bound_asset_namespace_id, bound_asset_id)
+        -- NULL for a model whose ancestors the caller does not read, since every model is listed as its own ancestor.
+        WHEN judged_function_id = 'descends_from' THEN (
+            SELECT bool_or((ancestry.ancestor_model_namespace_id, ancestry.ancestor_model_id) = (bound_model_namespace_id, bound_model_id))
+            FROM public.asset_model_ancestors ancestry
+            WHERE (ancestry.descendant_model_namespace_id, ancestry.descendant_model_id) = (subject_model_namespace_id, subject_model_id))
+        -- The model of the destination takes the `volume` of the nearest model above it that states one.
+        WHEN judged_function_id = 'within_capacity' THEN subject_float <= (
+            SELECT stored.float_value FROM public.asset_model_ancestors line
+            JOIN public.model_property_values stated ON (stated.asset_model_namespace_id, stated.asset_model_id) = (line.ancestor_model_namespace_id, line.ancestor_model_id)
+            JOIN public.model_property_declarations property ON (property.model_namespace_id, property.model_id, property.namespace_id, property.id)
+                = (stated.declaration_model_namespace_id, stated.declaration_model_id, stated.declaration_namespace_id, stated.declaration_id) AND property.name = 'volume'
+            JOIN public.values stored ON (stored.resource_namespace_id, stored.resource_id, stored.namespace_id, stored.id)
+                = (stated.asset_model_namespace_id, stated.asset_model_id, stated.namespace_id, stated.id)
+            WHERE (line.descendant_model_namespace_id, line.descendant_model_id) = (bound_model_namespace_id, bound_model_id)
+            ORDER BY (
+                SELECT count(*) FROM public.asset_model_ancestors above
+                WHERE (above.descendant_model_namespace_id, above.descendant_model_id) = (line.ancestor_model_namespace_id, line.ancestor_model_id)) DESC, stated.id
+            LIMIT 1)
+        ELSE FALSE
+    END
+$$;
+ALTER FUNCTION constraint_holds(TEXT, DOUBLE PRECISION, UUID, UUID, UUID, UUID, DOUBLE PRECISION, UUID, UUID, UUID, UUID) OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION constraint_holds(TEXT, DOUBLE PRECISION, UUID, UUID, UUID, UUID, DOUBLE PRECISION, UUID, UUID, UUID, UUID) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION constraint_holds(TEXT, DOUBLE PRECISION, UUID, UUID, UUID, UUID, DOUBLE PRECISION, UUID, UUID, UUID, UUID) TO authenticated, bot_installation, delegated;
+
+-- Requires the values of a run to keep the constraints of its template, by the values the caller reads. It lives in `authz` because a device registers every function clients may call in `public`. A loop is judged on its last pass, two values made per sample are compared within the sample, and an argument without a value is not judged.
+CREATE FUNCTION authz.require_run_constraints(run_namespace_id UUID, run_id UUID, run_template_namespace_id UUID, run_template_id UUID) RETURNS VOID
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    broken_function_id TEXT;
+    template_name TEXT;
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM public.procedure_template_constraints required
+        WHERE (required.procedure_template_namespace_id, required.procedure_template_id) = (run_template_namespace_id, run_template_id)
+    ) THEN
+        RETURN;
+    END IF;
+    -- A loop over at most one row, so that a device reads the query once. Its copies in a SQLite trigger would exceed the tables one statement may read.
+    FOR broken_function_id, template_name IN
+        WITH readings AS (
+            SELECT reading.variable_namespace_id, reading.variable_id, reading.sample_asset_namespace_id, reading.sample_asset_id, reading.float_value,
+                reading.asset_namespace_id, reading.asset_id, reading.asset_model_namespace_id, reading.asset_model_id,
+                reading.iteration IS NULL OR reading.iteration = max(reading.iteration) OVER (
+                    PARTITION BY reading.variable_namespace_id, reading.variable_id, reading.sample_asset_namespace_id, reading.sample_asset_id) AS latest
+            FROM public.procedure_readings reading
+            WHERE (reading.procedure_namespace_id, reading.procedure_id) = (run_namespace_id, run_id)
+        ),
+        arguments AS (
+            SELECT argument.constraint_namespace_id, argument.constraint_id, argument.position, reading.sample_asset_namespace_id, reading.sample_asset_id,
+                reading.float_value, reading.asset_namespace_id, reading.asset_id, reading.asset_model_namespace_id, reading.asset_model_id
+            FROM public.procedure_template_constraint_arguments argument
+            JOIN readings reading ON (reading.variable_namespace_id, reading.variable_id) = (argument.variable_namespace_id, argument.variable_id)
+            WHERE (argument.procedure_template_namespace_id, argument.procedure_template_id) = (run_template_namespace_id, run_template_id)
+              AND reading.latest
+            UNION ALL
+            SELECT given.constraint_namespace_id, given.constraint_id, given.position, NULL::UUID, NULL::UUID,
+                stored.float_value, stored.bound_asset_namespace_id, stored.bound_asset_id, stored.bound_asset_model_namespace_id, stored.bound_asset_model_id
+            FROM public.procedure_template_constraint_argument_values given
+            JOIN public.values stored ON (stored.resource_namespace_id, stored.resource_id, stored.namespace_id, stored.id)
+                = (given.procedure_template_namespace_id, given.procedure_template_id, given.namespace_id, given.id)
+              AND (stored.organization_namespace_id, stored.organization_id) = (given.organization_namespace_id, given.organization_id)
+            WHERE (given.procedure_template_namespace_id, given.procedure_template_id) = (run_template_namespace_id, run_template_id)
+        )
+        SELECT required.catalog_function_id, template.name
+        FROM public.procedure_template_constraints required
+        JOIN public.procedure_templates template ON (template.namespace_id, template.id) = (required.procedure_template_namespace_id, required.procedure_template_id)
+        JOIN arguments subject ON (subject.constraint_namespace_id, subject.constraint_id) = (required.namespace_id, required.id) AND subject.position = 1
+        JOIN arguments bound ON (bound.constraint_namespace_id, bound.constraint_id) = (required.namespace_id, required.id) AND bound.position = 2
+            AND (subject.sample_asset_id IS NULL OR bound.sample_asset_id IS NULL
+                OR (subject.sample_asset_namespace_id, subject.sample_asset_id) = (bound.sample_asset_namespace_id, bound.sample_asset_id))
+        WHERE (required.procedure_template_namespace_id, required.procedure_template_id) = (run_template_namespace_id, run_template_id)
+          AND NOT public.constraint_holds(required.catalog_function_id, subject.float_value, subject.asset_namespace_id, subject.asset_id, subject.asset_model_namespace_id, subject.asset_model_id,
+              bound.float_value, bound.asset_namespace_id, bound.asset_id, bound.asset_model_namespace_id, bound.asset_model_id)
+        ORDER BY required.id LIMIT 1
+    LOOP
+        RAISE EXCEPTION 'Constraint % of procedure template % does not hold', broken_function_id, template_name USING ERRCODE = 'check_violation';
+    END LOOP;
+END;
+$$;
+ALTER FUNCTION authz.require_run_constraints(UUID, UUID, UUID, UUID) OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION authz.require_run_constraints(UUID, UUID, UUID, UUID) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION authz.require_run_constraints(UUID, UUID, UUID, UUID) TO authenticated, bot_installation, delegated;
+
+-- Rejects completing a run whose values break a constraint of its template.
+CREATE FUNCTION check_run_constraints() RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    PERFORM authz.require_run_constraints(NEW.namespace_id, NEW.id, NEW.procedure_template_namespace_id, NEW.procedure_template_id);
+    RETURN NULL;
+END;
+$$;
+ALTER FUNCTION check_run_constraints() OWNER TO aps_writer;
+REVOKE EXECUTE ON FUNCTION check_run_constraints() FROM PUBLIC;
+-- Judges the constraints at commit, once every value of the completing transaction is written.
+CREATE CONSTRAINT TRIGGER procedures_constraints AFTER UPDATE OF status_id ON procedures DEFERRABLE INITIALLY DEFERRED
+    FOR EACH ROW WHEN (OLD.status_id <> 'completed' AND NEW.status_id = 'completed') EXECUTE FUNCTION check_run_constraints();
+
+-- Rejects completing a run whose values, where its writer reads them, break a constraint of its template.
+CREATE FUNCTION check_read_run_constraints() RETURNS TRIGGER LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    PERFORM authz.require_run_constraints(NEW.namespace_id, NEW.id, NEW.procedure_template_namespace_id, NEW.procedure_template_id);
+    RETURN NULL;
+END;
+$$;
+-- Judges the constraints on a device, which leaves the trigger reading every value to the server.
+CREATE CONSTRAINT TRIGGER procedures_read_constraints AFTER UPDATE OF status_id ON procedures DEFERRABLE INITIALLY DEFERRED
+    FOR EACH ROW WHEN (OLD.status_id <> 'completed' AND NEW.status_id = 'completed') EXECUTE FUNCTION check_read_run_constraints();
 
 -- Lists the origin requirements a run misses by the runs the caller reads. Under `required` the latest origin run counts, under `forbidden` any, under `hidden` any whose hidden variable the caller reads.
--- A condition counts once it is shown to hold, so a missing reading and a function not listed here do not.
+-- A condition counts once it is shown to hold, so a missing reading does not.
 CREATE FUNCTION origin_misses(judged_namespace_id UUID, judged_id UUID)
 RETURNS TABLE (requirement_template_namespace_id UUID, requirement_template_id UUID, requirement_namespace_id UUID, requirement_id UUID, presence_id TEXT, range_enforcement_id TEXT)
 LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp SET jit = off SET plan_cache_mode = force_generic_plan AS $$
@@ -5261,39 +5379,35 @@ LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp SET jit = off SET plan
     ),
     -- What each argument of each condition is, a variable of either run by its name or a value the template fixes.
     arguments AS (
-        SELECT argument.condition_namespace_id, argument.condition_id, argument.position, named.name, argument.origin_variable_id IS NOT NULL AS of_origin, FALSE AS fixed,
+        SELECT argument.condition_namespace_id, argument.condition_id, argument.position, named.name, argument.origin_variable_id IS NOT NULL AS of_origin,
             NULL::UUID AS asset_namespace_id, NULL::UUID AS asset_id, NULL::UUID AS asset_model_namespace_id, NULL::UUID AS asset_model_id,
-            NULL::DOUBLE PRECISION AS float_value, NULL::BIGINT AS integer_value, NULL::BOOLEAN AS boolean_value, NULL::TEXT AS text_value
-        FROM asked
+            NULL::DOUBLE PRECISION AS float_value
+        FROM (SELECT DISTINCT asked.procedure_template_namespace_id, asked.procedure_template_id FROM asked) requiring
         JOIN public.procedure_template_origin_condition_arguments argument ON (argument.procedure_template_namespace_id, argument.procedure_template_id)
-            = (asked.procedure_template_namespace_id, asked.procedure_template_id)
+            = (requiring.procedure_template_namespace_id, requiring.procedure_template_id)
         JOIN public.procedure_template_variables named ON (named.namespace_id, named.id)
             = (coalesce(argument.origin_variable_namespace_id, argument.requiring_variable_namespace_id), coalesce(argument.origin_variable_id, argument.requiring_variable_id))
             AND (named.procedure_template_namespace_id, named.procedure_template_id)
                 = (CASE WHEN argument.origin_variable_id IS NOT NULL THEN argument.required_template_namespace_id ELSE argument.procedure_template_namespace_id END,
                     CASE WHEN argument.origin_variable_id IS NOT NULL THEN argument.required_template_id ELSE argument.procedure_template_id END)
-        UNION
-        SELECT given.condition_namespace_id, given.condition_id, given.position, NULL::TEXT, FALSE, TRUE,
+        UNION ALL
+        SELECT given.condition_namespace_id, given.condition_id, given.position, NULL::TEXT, FALSE,
             stored.bound_asset_namespace_id, stored.bound_asset_id, stored.bound_asset_model_namespace_id, stored.bound_asset_model_id,
-            stored.float_value, stored.integer_value, stored.boolean_value, stored.text_value
-        FROM asked
+            stored.float_value
+        FROM (SELECT DISTINCT asked.procedure_template_namespace_id, asked.procedure_template_id FROM asked) requiring
         JOIN public.procedure_template_origin_condition_values given ON (given.procedure_template_namespace_id, given.procedure_template_id)
-            = (asked.procedure_template_namespace_id, asked.procedure_template_id)
+            = (requiring.procedure_template_namespace_id, requiring.procedure_template_id)
         JOIN public.values stored ON (stored.resource_namespace_id, stored.resource_id, stored.namespace_id, stored.id)
             = (given.procedure_template_namespace_id, given.procedure_template_id, given.namespace_id, given.id)
     ),
     -- Every condition of each origin run that counts, with what its two arguments hold. It alone reads the origin runs, whose text a device repeats at every read.
     compared AS (
         SELECT origins.requirement_namespace_id, origins.requirement_id, origins.origin_namespace_id, origins.origin_id, conditions.id AS condition_id, conditions.catalog_function_id,
-            bound.fixed AS bound_fixed, subject_reading.unit AS subject_unit, bound_reading.unit AS bound_unit,
             coalesce(subject.asset_namespace_id, subject_reading.asset_namespace_id) AS subject_asset_namespace_id, coalesce(subject.asset_id, subject_reading.asset_id) AS subject_asset_id,
             coalesce(bound.asset_namespace_id, bound_reading.asset_namespace_id) AS bound_asset_namespace_id, coalesce(bound.asset_id, bound_reading.asset_id) AS bound_asset_id,
             coalesce(subject.asset_model_namespace_id, subject_reading.asset_model_namespace_id) AS subject_model_namespace_id, coalesce(subject.asset_model_id, subject_reading.asset_model_id) AS subject_model_id,
             coalesce(bound.asset_model_namespace_id, bound_reading.asset_model_namespace_id) AS bound_model_namespace_id, coalesce(bound.asset_model_id, bound_reading.asset_model_id) AS bound_model_id,
-            coalesce(subject.float_value, subject_reading.float_value) AS subject_float, coalesce(bound.float_value, bound_reading.float_value) AS bound_float,
-            coalesce(subject.integer_value, subject_reading.integer_value) AS subject_integer, coalesce(bound.integer_value, bound_reading.integer_value) AS bound_integer,
-            coalesce(subject.boolean_value, subject_reading.boolean_value) AS subject_boolean, coalesce(bound.boolean_value, bound_reading.boolean_value) AS bound_boolean,
-            coalesce(subject.text_value, subject_reading.text_value) AS subject_text, coalesce(bound.text_value, bound_reading.text_value) AS bound_text
+            coalesce(subject.float_value, subject_reading.float_value) AS subject_float, coalesce(bound.float_value, bound_reading.float_value) AS bound_float
         FROM origins
         LEFT JOIN conditions ON (conditions.requirement_namespace_id, conditions.requirement_id) = (origins.requirement_namespace_id, origins.requirement_id)
         LEFT JOIN arguments subject ON (subject.condition_namespace_id, subject.condition_id) = (conditions.namespace_id, conditions.id) AND subject.position = 1
@@ -5311,20 +5425,10 @@ LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp SET jit = off SET plan
         SELECT DISTINCT compared.requirement_namespace_id, compared.requirement_id
         FROM compared
         GROUP BY compared.requirement_namespace_id, compared.requirement_id, compared.origin_namespace_id, compared.origin_id
-        HAVING count(DISTINCT compared.condition_id) = count(DISTINCT CASE WHEN CASE
-            WHEN compared.catalog_function_id IN ('same_asset', 'is_asset')
-                THEN (compared.subject_asset_namespace_id, compared.subject_asset_id) = (compared.bound_asset_namespace_id, compared.bound_asset_id)
-            WHEN compared.catalog_function_id = 'descends_from' THEN EXISTS (
-                SELECT 1 FROM public.asset_model_ancestors ancestry
-                WHERE (ancestry.descendant_model_namespace_id, ancestry.descendant_model_id) = (compared.subject_model_namespace_id, compared.subject_model_id)
-                  AND (ancestry.ancestor_model_namespace_id, ancestry.ancestor_model_id) = (compared.bound_model_namespace_id, compared.bound_model_id))
-            WHEN NOT compared.bound_fixed AND compared.subject_unit IS DISTINCT FROM compared.bound_unit THEN FALSE
-            WHEN compared.catalog_function_id = 'at_least' THEN compared.subject_float >= compared.bound_float OR compared.subject_integer >= compared.bound_integer
-            WHEN compared.catalog_function_id = 'at_most' THEN compared.subject_float <= compared.bound_float OR compared.subject_integer <= compared.bound_integer
-            WHEN compared.catalog_function_id = 'equals' THEN compared.subject_float = compared.bound_float OR compared.subject_integer = compared.bound_integer
-                OR compared.subject_boolean = compared.bound_boolean OR compared.subject_text = compared.bound_text
-            ELSE FALSE
-        END THEN compared.condition_id END)
+        HAVING count(DISTINCT compared.condition_id) = count(DISTINCT CASE WHEN public.constraint_holds(compared.catalog_function_id,
+            compared.subject_float, compared.subject_asset_namespace_id, compared.subject_asset_id, compared.subject_model_namespace_id, compared.subject_model_id,
+            compared.bound_float, compared.bound_asset_namespace_id, compared.bound_asset_id, compared.bound_model_namespace_id, compared.bound_model_id)
+            THEN compared.condition_id END)
     )
     SELECT asked.procedure_template_namespace_id, asked.procedure_template_id, asked.namespace_id, asked.id, asked.presence_id, asked.range_enforcement_id
     FROM asked

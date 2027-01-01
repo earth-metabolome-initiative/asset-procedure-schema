@@ -74,7 +74,7 @@ members = [
   "aps/aps-grants",
   "aps/aps-sample_source_models",
   "aps/aps-marker_models",
-  "aps/aps-procedure_template_variables",
+  "aps/aps-procedure_template_origin_requirements",
   "aps/aps-packaging_models",
   "aps/aps-panel_models",
   "aps/aps-personal_protective_equipment_models",
@@ -197,7 +197,7 @@ aps-geolocation_methods = { version = "=0.1.0", path = "aps/aps-geolocation_meth
 aps-grants = { version = "=0.1.0", path = "aps/aps-grants" }
 aps-sample_source_models = { version = "=0.1.0", path = "aps/aps-sample_source_models" }
 aps-marker_models = { version = "=0.1.0", path = "aps/aps-marker_models" }
-aps-procedure_template_variables = { version = "=0.1.0", path = "aps/aps-procedure_template_variables" }
+aps-procedure_template_origin_requirements = { version = "=0.1.0", path = "aps/aps-procedure_template_origin_requirements" }
 aps-packaging_models = { version = "=0.1.0", path = "aps/aps-packaging_models" }
 aps-panel_models = { version = "=0.1.0", path = "aps/aps-panel_models" }
 aps-personal_protective_equipment_models = { version = "=0.1.0", path = "aps/aps-personal_protective_equipment_models" }

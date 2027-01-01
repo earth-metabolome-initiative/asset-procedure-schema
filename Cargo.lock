@@ -108,9 +108,9 @@ dependencies = [
  "aps-procedure_assets",
  "aps-procedure_decisions",
  "aps-procedure_template_constraints",
+ "aps-procedure_template_origin_requirements",
  "aps-procedure_template_step_alternatives",
  "aps-procedure_template_steps",
- "aps-procedure_template_variables",
  "aps-procedure_templates",
  "aps-procedure_values",
  "aps-procedures",
@@ -892,9 +892,9 @@ dependencies = [
  "aps-procedure_assets",
  "aps-procedure_decisions",
  "aps-procedure_template_constraints",
+ "aps-procedure_template_origin_requirements",
  "aps-procedure_template_step_alternatives",
  "aps-procedure_template_steps",
- "aps-procedure_template_variables",
  "aps-procedure_templates",
  "aps-procedure_values",
  "aps-procedures",
@@ -963,9 +963,9 @@ dependencies = [
  "aps-procedure_assets",
  "aps-procedure_decisions",
  "aps-procedure_template_constraints",
+ "aps-procedure_template_origin_requirements",
  "aps-procedure_template_step_alternatives",
  "aps-procedure_template_steps",
- "aps-procedure_template_variables",
  "aps-procedure_templates",
  "aps-procedure_values",
  "aps-procedures",
@@ -1003,7 +1003,7 @@ dependencies = [
  "aps-packaging_models",
  "aps-procedure_assets",
  "aps-procedure_decisions",
- "aps-procedure_template_variables",
+ "aps-procedure_template_origin_requirements",
  "aps-procedure_values",
  "aps-procedures",
  "aps-retrieval_procedure_templates",
@@ -1032,9 +1032,9 @@ dependencies = [
  "aps-procedure_assets",
  "aps-procedure_decisions",
  "aps-procedure_template_constraints",
+ "aps-procedure_template_origin_requirements",
  "aps-procedure_template_step_alternatives",
  "aps-procedure_template_steps",
- "aps-procedure_template_variables",
  "aps-procedure_values",
  "aps-procedures",
  "aps-quantity_kinds",
@@ -1064,6 +1064,7 @@ dependencies = [
  "aps-procedure_assets",
  "aps-procedure_decisions",
  "aps-procedure_template_constraints",
+ "aps-procedure_template_origin_requirements",
  "aps-procedure_template_step_alternatives",
  "aps-procedure_values",
  "aps-procedures",
@@ -1299,7 +1300,7 @@ dependencies = [
  "aps-asset_models",
  "aps-assets",
  "aps-authz-resource_kind",
- "aps-procedure_template_variables",
+ "aps-procedure_template_step_alternatives",
  "aps-procedure_templates",
  "aps-procedures",
  "aps-public-table_kind",
@@ -1506,13 +1507,34 @@ name = "aps-procedure_template_constraints"
 version = "0.1.0"
 dependencies = [
  "aps-authz-resource_kind",
- "aps-procedure_template_variables",
+ "aps-procedure_template_step_alternatives",
  "aps-procedure_templates",
  "aps-public-table_kind",
  "aps-quantity_kinds",
  "aps-values",
  "diesel",
  "diesel-builders",
+ "rosetta-uuid",
+ "serde",
+ "validation-errors",
+]
+
+[[package]]
+name = "aps-procedure_template_origin_requirements"
+version = "0.1.0"
+dependencies = [
+ "aps-authz-resource_kind",
+ "aps-procedure_template_constraints",
+ "aps-procedure_template_step_alternatives",
+ "aps-procedure_templates",
+ "aps-public-table_kind",
+ "aps-quantity_kinds",
+ "aps-resources",
+ "aps-users",
+ "aps-values",
+ "diesel",
+ "diesel-builders",
+ "rosetta-utc",
  "rosetta-uuid",
  "serde",
  "validation-errors",
@@ -1550,25 +1572,6 @@ dependencies = [
  "aps-slot_roles",
  "diesel",
  "diesel-builders",
- "rosetta-uuid",
- "serde",
- "validation-errors",
-]
-
-[[package]]
-name = "aps-procedure_template_variables"
-version = "0.1.0"
-dependencies = [
- "aps-authz-resource_kind",
- "aps-procedure_template_step_alternatives",
- "aps-procedure_templates",
- "aps-public-table_kind",
- "aps-quantity_kinds",
- "aps-resources",
- "aps-users",
- "diesel",
- "diesel-builders",
- "rosetta-utc",
  "rosetta-uuid",
  "serde",
  "validation-errors",
@@ -3852,7 +3855,7 @@ checksum = "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220"
 [[package]]
 name = "pg2sqlite"
 version = "0.1.0"
-source = "git+https://github.com/connetto-rs/pg2sqlite?branch=main#d6494575ec08af53ffe8caea2c1b56c38615f477"
+source = "git+https://github.com/connetto-rs/pg2sqlite?branch=main#a73426c71e0b2d8a586f92ea029c6191bd60585f"
 dependencies = [
  "diesel",
  "libsqlite3-sys",
@@ -3873,7 +3876,7 @@ dependencies = [
 [[package]]
 name = "pg2sqlite-runtime"
 version = "0.1.0"
-source = "git+https://github.com/connetto-rs/pg2sqlite?branch=main#d6494575ec08af53ffe8caea2c1b56c38615f477"
+source = "git+https://github.com/connetto-rs/pg2sqlite?branch=main#a73426c71e0b2d8a586f92ea029c6191bd60585f"
 dependencies = [
  "diesel",
  "diesel-dynamic-schema",
@@ -4935,7 +4938,7 @@ dependencies = [
 [[package]]
 name = "sqlparser"
 version = "0.64.0"
-source = "git+https://github.com/apache/datafusion-sqlparser-rs?branch=main#67dd7e6916636eb5686702f83655e23bb438f671"
+source = "git+https://github.com/apache/datafusion-sqlparser-rs?branch=main#a45f95a398f4b647bf90d17ddb34b0633f65e867"
 dependencies = [
  "log",
  "recursive",
@@ -4960,7 +4963,7 @@ dependencies = [
 [[package]]
 name = "sqlparser-expr-eval"
 version = "0.1.0"
-source = "git+https://github.com/connetto-rs/sqlparser-expr-eval?branch=main#accf82d1e589f07e2a496e2fb2fab73a520d5c63"
+source = "git+https://github.com/connetto-rs/sqlparser-expr-eval?branch=main#59a1a8a1c423f4bc72084ddfa6834101afeeb285"
 dependencies = [
  "quine-mc_cluskey",
  "recursive",
@@ -5006,7 +5009,7 @@ dependencies = [
 [[package]]
 name = "sqlparser_derive"
 version = "0.7.0"
-source = "git+https://github.com/apache/datafusion-sqlparser-rs?branch=main#67dd7e6916636eb5686702f83655e23bb438f671"
+source = "git+https://github.com/apache/datafusion-sqlparser-rs?branch=main#a45f95a398f4b647bf90d17ddb34b0633f65e867"
 dependencies = [
  "proc-macro2",
  "quote",
