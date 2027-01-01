@@ -49,7 +49,7 @@ SELECT is_empty($$UPDATE procedure_template_slots SET name = 'changed' WHERE nam
 SELECT is_empty($$UPDATE container_compatibility_rules SET quantity = 2 WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id = '8c000000-0000-7000-8000-000000000001' RETURNING id$$, 'archived used rule refuses business updates');
 ROLLBACK TO archive_project;
 
-SELECT lives_ok($$UPDATE resource_moves SET parent_namespace_id = '30000000-0000-7000-8000-000000000001', parent_id = '50000000-0000-7000-8000-000000000004'
+SELECT lives_ok($$UPDATE resources SET parent_namespace_id = '30000000-0000-7000-8000-000000000001', parent_id = '50000000-0000-7000-8000-000000000004'
 WHERE namespace_id = '30000000-0000-7000-8000-000000000001' AND id IN ('ac000000-0000-7000-8000-000000000002', '8c000000-0000-7000-8000-000000000001', 'cc000000-0000-7000-8000-000000000001', 'fc000000-0000-7000-8000-000000000001');
 SET CONSTRAINTS ALL IMMEDIATE$$, 'moving frozen resources cascades their project metadata');
 SET CONSTRAINTS ALL DEFERRED;

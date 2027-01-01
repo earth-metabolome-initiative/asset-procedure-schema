@@ -592,6 +592,12 @@ const ALLOWED_CASCADES: &[(&str, &str, ReferentialEvent, &str)] = &[
         "An element belongs to the resource owning its collection",
     ),
     (
+        "asset_models",
+        "asset_models_namespace_id_id_project_namespace_id_project__fkey",
+        ReferentialEvent::Update,
+        "A model copies the project its resource sits in",
+    ),
+    (
         "asset_property_values",
         "asset_property_values_value_fkey",
         ReferentialEvent::Delete,
@@ -602,6 +608,30 @@ const ALLOWED_CASCADES: &[(&str, &str, ReferentialEvent, &str)] = &[
         "asset_value_inheritances_organization_namespace_id_organiz_fkey",
         ReferentialEvent::Delete,
         "An inheritance belongs to the resource owning the inheriting value",
+    ),
+    (
+        "assets",
+        "assets_namespace_id_id_project_namespace_id_project_id_fkey",
+        ReferentialEvent::Update,
+        "An asset copies the project its resource sits in",
+    ),
+    (
+        "brands",
+        "brands_namespace_id_id_project_namespace_id_project_id_fkey",
+        ReferentialEvent::Update,
+        "A brand copies the project its resource sits in",
+    ),
+    (
+        "commercial_product_lots",
+        "commercial_product_lots_namespace_id_id_project_namespace__fkey",
+        ReferentialEvent::Update,
+        "A lot copies the project its resource sits in",
+    ),
+    (
+        "container_compatibility_rules",
+        "container_compatibility_rules_namespace_id_id_project_name_fkey",
+        ReferentialEvent::Update,
+        "A compatibility rule copies the project its resource sits in",
     ),
     (
         "declaration_choices",
@@ -620,6 +650,12 @@ const ALLOWED_CASCADES: &[(&str, &str, ReferentialEvent, &str)] = &[
         "drawing_pose_requests_organization_namespace_id_organizati_fkey",
         ReferentialEvent::Delete,
         "A request asks for poses its organization alone reads",
+    ),
+    (
+        "drawings",
+        "drawings_namespace_id_id_project_namespace_id_project_id_fkey",
+        ReferentialEvent::Update,
+        "A drawing copies the project its resource sits in",
     ),
     (
         "model_property_declarations",
@@ -766,6 +802,12 @@ const ALLOWED_CASCADES: &[(&str, &str, ReferentialEvent, &str)] = &[
         "A variable row specialises its declaration",
     ),
     (
+        "procedure_templates",
+        "procedure_templates_organization_namespace_id_organization_fkey",
+        ReferentialEvent::Update,
+        "A template copies the project its live resource sits in",
+    ),
+    (
         "procedure_value_corrections",
         "procedure_value_corrections_organization_namespace_id_orga_fkey",
         ReferentialEvent::Delete,
@@ -776,6 +818,12 @@ const ALLOWED_CASCADES: &[(&str, &str, ReferentialEvent, &str)] = &[
         "procedure_values_value_fkey",
         ReferentialEvent::Delete,
         "A recorded value row specialises its value",
+    ),
+    (
+        "procedures",
+        "procedures_namespace_id_id_project_namespace_id_project_id_fkey",
+        ReferentialEvent::Update,
+        "A procedure copies the project its resource sits in",
     ),
     (
         "value_declarations",

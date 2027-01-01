@@ -505,7 +505,7 @@ pub mod commercial_volume_measuring_device_models_model {
         aps_resources::resources,
         aps_asset_models::asset_models,
         aps_physical_asset_models::physical_asset_models,
-        aps_mass_spectrometer_models::commercial_products,
+        aps_marker_models::commercial_products,
         aps_volume_measuring_device_models::volume_measuring_device_models
     ))]
     #[table_model(error = ::validation_errors::ValidationError)]
@@ -514,8 +514,8 @@ pub mod commercial_volume_measuring_device_models_model {
         foreign_key(
             (namespace_id, id),
             (
-                ::aps_mass_spectrometer_models::commercial_products::namespace_id,
-                ::aps_mass_spectrometer_models::commercial_products::id
+                ::aps_marker_models::commercial_products::namespace_id,
+                ::aps_marker_models::commercial_products::id
             )
         )
     )]
@@ -577,7 +577,7 @@ pub mod commercial_volume_measuring_device_models_model {
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         id: ::rosetta_uuid::Uuid,
         /// Namespace of `organization_id`.
-        #[same_as(aps_mass_spectrometer_models::commercial_products::organization_namespace_id)]
+        #[same_as(aps_marker_models::commercial_products::organization_namespace_id)]
         #[same_as(
             aps_volume_measuring_device_models::volume_measuring_device_models::organization_namespace_id
         )]
@@ -585,7 +585,7 @@ pub mod commercial_volume_measuring_device_models_model {
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_namespace_id: ::rosetta_uuid::Uuid,
         /// Organization containing this resource.
-        #[same_as(aps_mass_spectrometer_models::commercial_products::organization_id)]
+        #[same_as(aps_marker_models::commercial_products::organization_id)]
         #[same_as(
             aps_volume_measuring_device_models::volume_measuring_device_models::organization_id
         )]
@@ -612,7 +612,7 @@ pub mod commercial_volume_measuring_device_models_model {
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         volume_measuring_device_model_organization_id: ::rosetta_uuid::Uuid,
         /// Archive state inherited from this resource.
-        #[same_as(aps_mass_spectrometer_models::commercial_products::archived)]
+        #[same_as(aps_marker_models::commercial_products::archived)]
         #[same_as(aps_volume_measuring_device_models::volume_measuring_device_models::archived)]
         #[table_model(database_default)]
         #[infallible]
@@ -654,10 +654,8 @@ pub mod commercial_volume_measuring_device_models_model {
             &self.id
         }
     }
-    impl
-        ::diesel_builders::GetColumn<
-            aps_mass_spectrometer_models::commercial_products::namespace_id,
-        > for CommercialVolumeMeasuringDeviceModel
+    impl ::diesel_builders::GetColumn<aps_marker_models::commercial_products::namespace_id>
+        for CommercialVolumeMeasuringDeviceModel
     {
         fn get_column_ref(
             &self,
@@ -665,7 +663,7 @@ pub mod commercial_volume_measuring_device_models_model {
             &self.namespace_id
         }
     }
-    impl ::diesel_builders::GetColumn<aps_mass_spectrometer_models::commercial_products::id>
+    impl ::diesel_builders::GetColumn<aps_marker_models::commercial_products::id>
         for CommercialVolumeMeasuringDeviceModel
     {
         fn get_column_ref(
@@ -781,9 +779,8 @@ pub mod commercial_volume_measuring_device_models_model {
             + ::diesel_builders::SetColumn<commercial_volume_measuring_device_models::id>
             + ::diesel_builders::SetColumn<::aps_asset_models::asset_models::namespace_id>
             + ::diesel_builders::SetColumn<::aps_asset_models::asset_models::id>
-            + ::diesel_builders::SetColumn<
-                ::aps_mass_spectrometer_models::commercial_products::namespace_id,
-            > + ::diesel_builders::SetColumn<::aps_mass_spectrometer_models::commercial_products::id>
+            + ::diesel_builders::SetColumn<::aps_marker_models::commercial_products::namespace_id>
+            + ::diesel_builders::SetColumn<::aps_marker_models::commercial_products::id>
             + ::diesel_builders::SetColumn<
                 ::aps_physical_asset_models::physical_asset_models::namespace_id,
             > + ::diesel_builders::SetColumn<::aps_physical_asset_models::physical_asset_models::id>
@@ -810,10 +807,10 @@ pub mod commercial_volume_measuring_device_models_model {
                 self, key.id,
             );
             ::diesel_builders::SetColumn::<
-                ::aps_mass_spectrometer_models::commercial_products::namespace_id,
+                ::aps_marker_models::commercial_products::namespace_id,
             >::set_column(self, key.namespace_id);
             ::diesel_builders::SetColumn::<
-                ::aps_mass_spectrometer_models::commercial_products::id,
+                ::aps_marker_models::commercial_products::id,
             >::set_column(self, key.id);
             ::diesel_builders::SetColumn::<
                 ::aps_physical_asset_models::physical_asset_models::namespace_id,
@@ -843,9 +840,7 @@ pub mod commercial_volume_measuring_device_models_model {
             Self { namespace_id: key.namespace_id, id: key.id }
         }
     }
-    impl From<CommercialVolumeMeasuringDeviceModelKey>
-        for ::aps_mass_spectrometer_models::CommercialProductKey
-    {
+    impl From<CommercialVolumeMeasuringDeviceModelKey> for ::aps_marker_models::CommercialProductKey {
         #[inline]
         fn from(key: CommercialVolumeMeasuringDeviceModelKey) -> Self {
             Self { namespace_id: key.namespace_id, id: key.id }
@@ -952,7 +947,7 @@ pub mod commercial_volume_measuring_device_models_model {
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         commercial_volume_measuring_device_models,
-        ::aps_mass_spectrometer_models::commercial_products
+        ::aps_marker_models::commercial_products
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         commercial_volume_measuring_device_models,

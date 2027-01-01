@@ -16,7 +16,7 @@ aps-commercial_product_lots.workspace = true
 aps-personal_protective_equipment_models.workspace = true
 aps-physical_asset_models.workspace = true
 aps-resources.workspace = true
-aps-mass_spectrometer_models.workspace = true
+aps-marker_models.workspace = true
 procedure-like = { path = "../../crates/procedure-like" }
 
 [lints]

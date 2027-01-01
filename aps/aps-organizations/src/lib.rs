@@ -1,5 +1,915 @@
 #![allow(ambiguous_glob_reexports, reason = "TableModel trait names can collide across tables")]
 extern crate self as aps_organizations;
+pub mod app_list_entries_model {
+    #[derive(
+        Clone,
+        Debug,
+        Hash,
+        Ord,
+        PartialOrd,
+        Eq,
+        PartialEq,
+        ::serde::Serialize,
+        ::serde::Deserialize,
+        ::diesel::Queryable,
+        ::diesel::Selectable,
+        ::diesel::Identifiable,
+        ::diesel_builders::prelude::TableModel,
+    )]
+    /// Requested table operations within a published application access list.
+    #[table_model(error = ::validation_errors::ValidationError)]
+    #[diesel(primary_key(app_namespace_id, app_id, version, table_name, verb))]
+    #[table_model(
+        foreign_key(
+            (
+                organization_namespace_id,
+                organization_id,
+                app_namespace_id,
+                app_id,
+                version
+            ),
+            (
+                ::aps_organizations::app_list_versions::organization_namespace_id,
+                ::aps_organizations::app_list_versions::organization_id,
+                ::aps_organizations::app_list_versions::app_namespace_id,
+                ::aps_organizations::app_list_versions::app_id,
+                ::aps_organizations::app_list_versions::version
+            )
+        )
+    )]
+    #[diesel(table_name = app_list_entries)]
+    pub struct AppListEntry {
+        /// Namespace of the application requesting table access.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        app_namespace_id: ::rosetta_uuid::Uuid,
+        /// Identifier of the application requesting table access.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        app_id: ::rosetta_uuid::Uuid,
+        /// Namespace of the organization owning the requesting application.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        organization_namespace_id: ::rosetta_uuid::Uuid,
+        /// Identifier of the organization owning the requesting application.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        organization_id: ::rosetta_uuid::Uuid,
+        /// Published access-list version containing this entry.
+        #[infallible]
+        version: i64,
+        /// Lowercase table identifier covered by the entry, limited to 63
+        /// characters.
+        table_name: String,
+        /// Requested operation, one of `read`, `insert`, `update` or `delete`.
+        #[infallible]
+        #[diesel(sql_type = ::aps_authz_list_verb::sql_types::ListVerb)]
+        verb: ::aps_authz_list_verb::ListVerb,
+        /// Whether table access requires optional acceptance by the
+        /// installation.
+        #[infallible]
+        optional: bool,
+    }
+    impl ::diesel_builders::ValidateColumn<app_list_entries::table_name>
+        for <app_list_entries::table as ::diesel_builders::TableExt>::NewValues
+    {
+        type Error = ::validation_errors::ValidationError;
+        #[inline]
+        fn validate_column(table_name: &String) -> Result<(), Self::Error> {
+            use diesel::Column;
+            if !({
+                static PATTERN: ::std::sync::LazyLock<::regex::Regex> =
+                    ::std::sync::LazyLock::new(|| {
+                        ::regex::Regex::new("(?:\\A[_a-z][0-9_a-z]*\\z)")
+                            .expect("synql compiled the pattern when generating this crate")
+                    });
+                PATTERN.is_match(table_name.as_str())
+            }) {
+                return Err(::validation_errors::ValidationError::check_violated(
+                    <crate::app_list_entries::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                    &[crate::app_list_entries::table_name::NAME],
+                    "table_name ~ '^[a-z_][a-z0-9_]*$'::TEXT",
+                ));
+            }
+            if table_name.chars().count() > 63usize {
+                return Err(::validation_errors::ValidationError::exceeds_max_length(
+                    <crate::app_list_entries::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                    crate::app_list_entries::table_name::NAME,
+                    63usize,
+                ));
+            }
+            Ok(())
+        }
+    }
+    impl AppListEntry {
+        /// Returns the primary key of this row.
+        #[inline]
+        #[must_use]
+        pub fn key(&self) -> AppListEntryKey {
+            AppListEntryKey {
+                app_namespace_id: self.app_namespace_id,
+                app_id: self.app_id,
+                version: self.version,
+                table_name: self.table_name.clone(),
+                verb: self.verb,
+            }
+        }
+    }
+    /// The primary key of a row of `app_list_entries`.
+    #[derive(
+        Clone, Debug, Hash, Ord, PartialOrd, Eq, PartialEq, ::serde::Serialize, ::serde::Deserialize,
+    )]
+    pub struct AppListEntryKey {
+        /// The `app_namespace_id` column of the key.
+        pub app_namespace_id: ::rosetta_uuid::Uuid,
+        /// The `app_id` column of the key.
+        pub app_id: ::rosetta_uuid::Uuid,
+        /// The `version` column of the key.
+        pub version: i64,
+        /// The `table_name` column of the key.
+        pub table_name: String,
+        /// The `verb` column of the key.
+        pub verb: ::aps_authz_list_verb::ListVerb,
+    }
+    /// Sets the primary key of a `app_list_entries` row from one key on its
+    /// builder.
+    pub trait SetAppListEntryKey: Sized {
+        /// Sets every column of the primary key from `key`.
+        fn key_ref(&mut self, key: AppListEntryKey) -> &mut Self;
+        /// Sets every column of the primary key from `key`.
+        #[inline]
+        #[must_use]
+        fn key(mut self, key: AppListEntryKey) -> Self {
+            self.key_ref(key);
+            self
+        }
+    }
+    impl<T> SetAppListEntryKey for T
+    where
+        T: ::diesel::associations::HasTable<Table = app_list_entries::table>
+            + ::diesel_builders::SetColumn<app_list_entries::app_namespace_id>
+            + ::diesel_builders::SetColumn<app_list_entries::app_id>
+            + ::diesel_builders::SetColumn<app_list_entries::version>
+            + ::diesel_builders::SetColumn<app_list_entries::table_name>
+            + ::diesel_builders::SetColumn<app_list_entries::verb>,
+    {
+        #[inline]
+        fn key_ref(&mut self, key: AppListEntryKey) -> &mut Self {
+            ::diesel_builders::SetColumn::<app_list_entries::app_namespace_id>::set_column(
+                self,
+                key.app_namespace_id,
+            );
+            ::diesel_builders::SetColumn::<app_list_entries::app_id>::set_column(self, key.app_id);
+            ::diesel_builders::SetColumn::<app_list_entries::version>::set_column(
+                self,
+                key.version,
+            );
+            ::diesel_builders::SetColumn::<app_list_entries::table_name>::set_column(
+                self,
+                key.table_name,
+            );
+            ::diesel_builders::SetColumn::<app_list_entries::verb>::set_column(self, key.verb);
+            self
+        }
+    }
+    impl ::diesel::expression_methods::EqAll<AppListEntryKey>
+        for (
+            app_list_entries::app_namespace_id,
+            app_list_entries::app_id,
+            app_list_entries::version,
+            app_list_entries::table_name,
+            app_list_entries::verb,
+        )
+    {
+        type Output = <(
+            app_list_entries::app_namespace_id,
+            app_list_entries::app_id,
+            app_list_entries::version,
+            app_list_entries::table_name,
+            app_list_entries::verb,
+        ) as ::diesel::expression_methods::EqAll<(
+            ::rosetta_uuid::Uuid,
+            ::rosetta_uuid::Uuid,
+            i64,
+            String,
+            ::aps_authz_list_verb::ListVerb,
+        )>>::Output;
+        #[inline]
+        fn eq_all(self, key: AppListEntryKey) -> Self::Output {
+            ::diesel::expression_methods::EqAll::eq_all(
+                self,
+                (key.app_namespace_id, key.app_id, key.version, key.table_name, key.verb),
+            )
+        }
+    }
+    ::diesel::allow_tables_to_appear_in_same_query!(
+        app_list_entries,
+        ::aps_organizations::app_list_versions
+    );
+}
+pub use app_list_entries_model::*;
+pub mod app_list_versions_model {
+    #[derive(
+        Copy,
+        Clone,
+        Debug,
+        Hash,
+        Ord,
+        PartialOrd,
+        Eq,
+        PartialEq,
+        ::serde::Serialize,
+        ::serde::Deserialize,
+        ::diesel::Queryable,
+        ::diesel::Selectable,
+        ::diesel::Identifiable,
+        ::diesel_builders::prelude::TableModel,
+    )]
+    /// Published versions of an application's table access list.
+    #[table_model(error = ::validation_errors::ValidationError)]
+    #[diesel(primary_key(app_namespace_id, app_id, version))]
+    #[table_model(
+        foreign_key(
+            (organization_namespace_id, organization_id, app_namespace_id, app_id),
+            (
+                ::aps_organizations::apps::organization_namespace_id,
+                ::aps_organizations::apps::organization_id,
+                ::aps_organizations::apps::namespace_id,
+                ::aps_organizations::apps::id
+            )
+        )
+    )]
+    #[diesel(table_name = app_list_versions)]
+    pub struct AppListVersion {
+        /// Namespace of the application publishing the list.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        app_namespace_id: ::rosetta_uuid::Uuid,
+        /// Identifier of the application publishing the list.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        app_id: ::rosetta_uuid::Uuid,
+        /// Namespace of the organization owning the publishing application.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        organization_namespace_id: ::rosetta_uuid::Uuid,
+        /// Identifier of the organization owning the publishing application.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        organization_id: ::rosetta_uuid::Uuid,
+        /// Positive version number identifying this application's access list.
+        version: i64,
+    }
+    ::diesel_builders::prelude::unique_index!(
+        app_list_versions::organization_namespace_id,
+        app_list_versions::organization_id,
+        app_list_versions::app_namespace_id,
+        app_list_versions::app_id,
+        app_list_versions::version
+    );
+    impl ::diesel_builders::ValidateColumn<app_list_versions::version>
+        for <app_list_versions::table as ::diesel_builders::TableExt>::NewValues
+    {
+        type Error = ::validation_errors::ValidationError;
+        #[inline]
+        fn validate_column(version: &i64) -> Result<(), Self::Error> {
+            use diesel::Column;
+            if version <= &0i64 {
+                return Err(::validation_errors::ValidationError::strictly_greater_than_value(
+                    <crate::app_list_versions::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                    crate::app_list_versions::version::NAME,
+                    0f64,
+                ));
+            }
+            Ok(())
+        }
+    }
+    impl AppListVersion {
+        /// Returns the primary key of this row.
+        #[inline]
+        #[must_use]
+        pub fn key(&self) -> AppListVersionKey {
+            AppListVersionKey {
+                app_namespace_id: self.app_namespace_id,
+                app_id: self.app_id,
+                version: self.version,
+            }
+        }
+    }
+    /// The primary key of a row of `app_list_versions`.
+    #[derive(
+        Copy,
+        Clone,
+        Debug,
+        Hash,
+        Ord,
+        PartialOrd,
+        Eq,
+        PartialEq,
+        ::serde::Serialize,
+        ::serde::Deserialize,
+    )]
+    pub struct AppListVersionKey {
+        /// The `app_namespace_id` column of the key.
+        pub app_namespace_id: ::rosetta_uuid::Uuid,
+        /// The `app_id` column of the key.
+        pub app_id: ::rosetta_uuid::Uuid,
+        /// The `version` column of the key.
+        pub version: i64,
+    }
+    /// Sets the primary key of a `app_list_versions` row from one key on its
+    /// builder.
+    pub trait SetAppListVersionKey: Sized {
+        /// Sets every column of the primary key from `key`.
+        fn key_ref(&mut self, key: AppListVersionKey) -> &mut Self;
+        /// Sets every column of the primary key from `key`.
+        #[inline]
+        #[must_use]
+        fn key(mut self, key: AppListVersionKey) -> Self {
+            self.key_ref(key);
+            self
+        }
+    }
+    impl<T> SetAppListVersionKey for T
+    where
+        T: ::diesel::associations::HasTable<Table = app_list_versions::table>
+            + ::diesel_builders::SetColumn<app_list_versions::app_namespace_id>
+            + ::diesel_builders::SetColumn<app_list_versions::app_id>
+            + ::diesel_builders::SetColumn<app_list_versions::version>,
+    {
+        #[inline]
+        fn key_ref(&mut self, key: AppListVersionKey) -> &mut Self {
+            ::diesel_builders::SetColumn::<app_list_versions::app_namespace_id>::set_column(
+                self,
+                key.app_namespace_id,
+            );
+            ::diesel_builders::SetColumn::<app_list_versions::app_id>::set_column(self, key.app_id);
+            ::diesel_builders::SetColumn::<app_list_versions::version>::set_column(
+                self,
+                key.version,
+            );
+            self
+        }
+    }
+    impl ::diesel::expression_methods::EqAll<AppListVersionKey>
+        for (
+            app_list_versions::app_namespace_id,
+            app_list_versions::app_id,
+            app_list_versions::version,
+        )
+    {
+        type Output = <(
+            app_list_versions::app_namespace_id,
+            app_list_versions::app_id,
+            app_list_versions::version,
+        ) as ::diesel::expression_methods::EqAll<(
+            ::rosetta_uuid::Uuid,
+            ::rosetta_uuid::Uuid,
+            i64,
+        )>>::Output;
+        #[inline]
+        fn eq_all(self, key: AppListVersionKey) -> Self::Output {
+            ::diesel::expression_methods::EqAll::eq_all(
+                self,
+                (key.app_namespace_id, key.app_id, key.version),
+            )
+        }
+    }
+    ::diesel::allow_tables_to_appear_in_same_query!(app_list_versions, ::aps_organizations::apps);
+}
+pub use app_list_versions_model::*;
+pub mod app_registration_codes_model {
+    #[derive(
+        Clone,
+        Debug,
+        Hash,
+        Ord,
+        PartialOrd,
+        Eq,
+        PartialEq,
+        ::serde::Serialize,
+        ::serde::Deserialize,
+        ::diesel::Queryable,
+        ::diesel::Selectable,
+        ::diesel::Identifiable,
+        ::diesel_builders::prelude::TableModel,
+    )]
+    /// Expiring hashed codes for application registration.
+    #[table_model(error = ::validation_errors::ValidationError)]
+    #[diesel(primary_key(namespace_id, id))]
+    #[table_model(
+        foreign_key(
+            (organization_namespace_id, organization_id, app_namespace_id, app_id),
+            (
+                ::aps_organizations::apps::organization_namespace_id,
+                ::aps_organizations::apps::organization_id,
+                ::aps_organizations::apps::namespace_id,
+                ::aps_organizations::apps::id
+            )
+        )
+    )]
+    #[diesel(table_name = app_registration_codes)]
+    pub struct AppRegistrationCode {
+        /// Namespace containing the registration code.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        namespace_id: ::rosetta_uuid::Uuid,
+        /// Registration code identifier within its namespace.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        id: ::rosetta_uuid::Uuid,
+        /// Namespace of the application being registered.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        app_namespace_id: ::rosetta_uuid::Uuid,
+        /// Identifier of the application being registered.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        app_id: ::rosetta_uuid::Uuid,
+        /// Namespace of the organization owning the registering application.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        organization_namespace_id: ::rosetta_uuid::Uuid,
+        /// Identifier of the organization owning the registering application.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        organization_id: ::rosetta_uuid::Uuid,
+        /// SHA-256 hash of the registration code, which alone names the row at
+        /// redemption.
+        code_hash: Vec<u8>,
+        /// Identity of the user who issued the registration code.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        created_by_id: ::rosetta_uuid::Uuid,
+        /// Code expiration time by the issuing client's clock, required to fall
+        /// within one hour of validation with five minutes of leeway for clock
+        /// skew.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_utc::diesel_impls::TimestampUTC)]
+        expires_at: ::rosetta_utc::TimestampUTC,
+    }
+    ::diesel_builders::prelude::unique_index!(app_registration_codes::code_hash);
+    impl ::diesel_builders::ValidateColumn<app_registration_codes::code_hash>
+        for <app_registration_codes::table as ::diesel_builders::TableExt>::NewValues
+    {
+        type Error = ::validation_errors::ValidationError;
+        #[inline]
+        fn validate_column(code_hash: &Vec<u8>) -> Result<(), Self::Error> {
+            use diesel::Column;
+            if code_hash.len() != 32usize {
+                return Err(
+                    ::validation_errors::ValidationError::check_violated(
+                        <crate::app_registration_codes::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                        &[crate::app_registration_codes::code_hash::NAME],
+                        "octet_length(code_hash) = 32",
+                    ),
+                );
+            }
+            Ok(())
+        }
+    }
+    impl AppRegistrationCode {
+        /// Returns the primary key of this row.
+        #[inline]
+        #[must_use]
+        pub fn key(&self) -> AppRegistrationCodeKey {
+            AppRegistrationCodeKey { namespace_id: self.namespace_id, id: self.id }
+        }
+    }
+    /// The primary key of a row of `app_registration_codes`.
+    #[derive(
+        Copy,
+        Clone,
+        Debug,
+        Hash,
+        Ord,
+        PartialOrd,
+        Eq,
+        PartialEq,
+        ::serde::Serialize,
+        ::serde::Deserialize,
+    )]
+    pub struct AppRegistrationCodeKey {
+        /// The `namespace_id` column of the key.
+        pub namespace_id: ::rosetta_uuid::Uuid,
+        /// The `id` column of the key.
+        pub id: ::rosetta_uuid::Uuid,
+    }
+    /// Sets the primary key of a `app_registration_codes` row from one key on
+    /// its builder.
+    pub trait SetAppRegistrationCodeKey: Sized {
+        /// Sets every column of the primary key from `key`.
+        fn key_ref(&mut self, key: AppRegistrationCodeKey) -> &mut Self;
+        /// Sets every column of the primary key from `key`.
+        #[inline]
+        #[must_use]
+        fn key(mut self, key: AppRegistrationCodeKey) -> Self {
+            self.key_ref(key);
+            self
+        }
+    }
+    impl<T> SetAppRegistrationCodeKey for T
+    where
+        T: ::diesel::associations::HasTable<Table = app_registration_codes::table>
+            + ::diesel_builders::SetColumn<app_registration_codes::namespace_id>
+            + ::diesel_builders::SetColumn<app_registration_codes::id>,
+    {
+        #[inline]
+        fn key_ref(&mut self, key: AppRegistrationCodeKey) -> &mut Self {
+            ::diesel_builders::SetColumn::<app_registration_codes::namespace_id>::set_column(
+                self,
+                key.namespace_id,
+            );
+            ::diesel_builders::SetColumn::<app_registration_codes::id>::set_column(self, key.id);
+            self
+        }
+    }
+    impl ::diesel::expression_methods::EqAll<AppRegistrationCodeKey>
+        for (app_registration_codes::namespace_id, app_registration_codes::id)
+    {
+        type Output = <(
+            app_registration_codes::namespace_id,
+            app_registration_codes::id,
+        ) as ::diesel::expression_methods::EqAll<
+            (::rosetta_uuid::Uuid, ::rosetta_uuid::Uuid),
+        >>::Output;
+        #[inline]
+        fn eq_all(self, key: AppRegistrationCodeKey) -> Self::Output {
+            ::diesel::expression_methods::EqAll::eq_all(self, (key.namespace_id, key.id))
+        }
+    }
+    ::diesel::allow_tables_to_appear_in_same_query!(
+        app_registration_codes,
+        ::aps_organizations::apps
+    );
+}
+pub use app_registration_codes_model::*;
+pub mod app_wake_endpoints_model {
+    #[derive(
+        Clone,
+        Debug,
+        Hash,
+        Ord,
+        PartialOrd,
+        Eq,
+        PartialEq,
+        ::serde::Serialize,
+        ::serde::Deserialize,
+        ::diesel::Queryable,
+        ::diesel::Selectable,
+        ::diesel::Identifiable,
+        ::diesel_builders::prelude::TableModel,
+    )]
+    /// Application wake endpoints associated with their owning organizations.
+    #[table_model(error = ::validation_errors::ValidationError)]
+    #[diesel(primary_key(app_namespace_id, app_id))]
+    #[table_model(
+        foreign_key(
+            (organization_namespace_id, organization_id, app_namespace_id, app_id),
+            (
+                ::aps_organizations::apps::organization_namespace_id,
+                ::aps_organizations::apps::organization_id,
+                ::aps_organizations::apps::namespace_id,
+                ::aps_organizations::apps::id
+            )
+        )
+    )]
+    #[diesel(table_name = app_wake_endpoints)]
+    pub struct AppWakeEndpoint {
+        /// Namespace of the application to wake.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        app_namespace_id: ::rosetta_uuid::Uuid,
+        /// Identifier of the application to wake.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        app_id: ::rosetta_uuid::Uuid,
+        /// Namespace of the organization owning the endpoint's application.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        organization_namespace_id: ::rosetta_uuid::Uuid,
+        /// Identifier of the organization owning the endpoint's application.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        organization_id: ::rosetta_uuid::Uuid,
+        /// HTTPS wake endpoint address, limited to 2048 characters.
+        wake_url: String,
+    }
+    impl ::diesel_builders::ValidateColumn<app_wake_endpoints::wake_url>
+        for <app_wake_endpoints::table as ::diesel_builders::TableExt>::NewValues
+    {
+        type Error = ::validation_errors::ValidationError;
+        #[inline]
+        fn validate_column(wake_url: &String) -> Result<(), Self::Error> {
+            use diesel::Column;
+            if !({
+                static PATTERN: ::std::sync::LazyLock<::regex::Regex> = ::std::sync::LazyLock::new(
+                    || {
+                        ::regex::Regex::new(
+                            "(?:\\A(?:https://)[\0-\u{8}\u{e}-\u{1f}!\"\\$-\\.0->@-\u{84}\u{86}-\u{9f}¡-ᙿᚁ-\u{1fff}\u{200b}-‧\u{202a}-\u{202e}‰-⁞\u{2060}-⿿、-\u{10ffff}]+)",
+                        )
+                        .expect("synql compiled the pattern when generating this crate")
+                    },
+                );
+                PATTERN.is_match(wake_url.as_str())
+            }) {
+                return Err(::validation_errors::ValidationError::check_violated(
+                    <crate::app_wake_endpoints::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                    &[crate::app_wake_endpoints::wake_url::NAME],
+                    "wake_url ~ '^https://[^[:space:]/?#]+'::TEXT",
+                ));
+            }
+            if wake_url.chars().count() > 2048usize {
+                return Err(::validation_errors::ValidationError::exceeds_max_length(
+                    <crate::app_wake_endpoints::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                    crate::app_wake_endpoints::wake_url::NAME,
+                    2048usize,
+                ));
+            }
+            Ok(())
+        }
+    }
+    impl AppWakeEndpoint {
+        /// Returns the primary key of this row.
+        #[inline]
+        #[must_use]
+        pub fn key(&self) -> AppWakeEndpointKey {
+            AppWakeEndpointKey { app_namespace_id: self.app_namespace_id, app_id: self.app_id }
+        }
+    }
+    /// The primary key of a row of `app_wake_endpoints`.
+    #[derive(
+        Copy,
+        Clone,
+        Debug,
+        Hash,
+        Ord,
+        PartialOrd,
+        Eq,
+        PartialEq,
+        ::serde::Serialize,
+        ::serde::Deserialize,
+    )]
+    pub struct AppWakeEndpointKey {
+        /// The `app_namespace_id` column of the key.
+        pub app_namespace_id: ::rosetta_uuid::Uuid,
+        /// The `app_id` column of the key.
+        pub app_id: ::rosetta_uuid::Uuid,
+    }
+    /// Sets the primary key of a `app_wake_endpoints` row from one key on its
+    /// builder.
+    pub trait SetAppWakeEndpointKey: Sized {
+        /// Sets every column of the primary key from `key`.
+        fn key_ref(&mut self, key: AppWakeEndpointKey) -> &mut Self;
+        /// Sets every column of the primary key from `key`.
+        #[inline]
+        #[must_use]
+        fn key(mut self, key: AppWakeEndpointKey) -> Self {
+            self.key_ref(key);
+            self
+        }
+    }
+    impl<T> SetAppWakeEndpointKey for T
+    where
+        T: ::diesel::associations::HasTable<Table = app_wake_endpoints::table>
+            + ::diesel_builders::SetColumn<app_wake_endpoints::app_namespace_id>
+            + ::diesel_builders::SetColumn<app_wake_endpoints::app_id>,
+    {
+        #[inline]
+        fn key_ref(&mut self, key: AppWakeEndpointKey) -> &mut Self {
+            ::diesel_builders::SetColumn::<app_wake_endpoints::app_namespace_id>::set_column(
+                self,
+                key.app_namespace_id,
+            );
+            ::diesel_builders::SetColumn::<app_wake_endpoints::app_id>::set_column(
+                self, key.app_id,
+            );
+            self
+        }
+    }
+    impl ::diesel::expression_methods::EqAll<AppWakeEndpointKey>
+        for (app_wake_endpoints::app_namespace_id, app_wake_endpoints::app_id)
+    {
+        type Output = <(
+            app_wake_endpoints::app_namespace_id,
+            app_wake_endpoints::app_id,
+        ) as ::diesel::expression_methods::EqAll<
+            (::rosetta_uuid::Uuid, ::rosetta_uuid::Uuid),
+        >>::Output;
+        #[inline]
+        fn eq_all(self, key: AppWakeEndpointKey) -> Self::Output {
+            ::diesel::expression_methods::EqAll::eq_all(self, (key.app_namespace_id, key.app_id))
+        }
+    }
+    ::diesel::allow_tables_to_appear_in_same_query!(app_wake_endpoints, ::aps_organizations::apps);
+}
+pub use app_wake_endpoints_model::*;
+pub mod apps_model {
+    #[derive(
+        Clone,
+        Debug,
+        Hash,
+        Ord,
+        PartialOrd,
+        Eq,
+        PartialEq,
+        ::serde::Serialize,
+        ::serde::Deserialize,
+        ::diesel::Queryable,
+        ::diesel::Selectable,
+        ::diesel::Identifiable,
+        ::diesel_builders::prelude::TableModel,
+    )]
+    /// Registered applications owned by organizations.
+    #[table_model(error = ::validation_errors::ValidationError)]
+    #[diesel(primary_key(namespace_id, id))]
+    #[table_model(
+        foreign_key(
+            (organization_namespace_id, organization_id),
+            (
+                ::aps_organizations::organizations::namespace_id,
+                ::aps_organizations::organizations::id
+            )
+        )
+    )]
+    #[diesel(table_name = apps)]
+    pub struct App {
+        /// Namespace containing the application.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        namespace_id: ::rosetta_uuid::Uuid,
+        /// Application identifier within its namespace.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        id: ::rosetta_uuid::Uuid,
+        /// Namespace of the organization owning the application.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        organization_namespace_id: ::rosetta_uuid::Uuid,
+        /// Identifier of the organization owning the application.
+        #[infallible]
+        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
+        organization_id: ::rosetta_uuid::Uuid,
+        /// Nonempty application name, limited to 200 characters.
+        name: String,
+        /// Optional 32-byte application public key.
+        public_key: Option<Vec<u8>>,
+        /// Whether the application is visible to signed-in and anonymous
+        /// callers.
+        #[table_model(database_default)]
+        #[infallible]
+        listed: bool,
+    }
+    ::diesel_builders::prelude::unique_index!(
+        apps::organization_namespace_id,
+        apps::organization_id,
+        apps::namespace_id,
+        apps::id
+    );
+    impl ::diesel_builders::ValidateColumn<apps::name>
+        for <apps::table as ::diesel_builders::TableExt>::NewValues
+    {
+        type Error = ::validation_errors::ValidationError;
+        #[inline]
+        fn validate_column(name: &String) -> Result<(), Self::Error> {
+            use diesel::Column;
+            if name.is_empty() {
+                return Err(::validation_errors::ValidationError::empty(
+                    <crate::apps::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                    crate::apps::name::NAME,
+                ));
+            }
+            if name.chars().count() > 200usize {
+                return Err(::validation_errors::ValidationError::exceeds_max_length(
+                    <crate::apps::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                    crate::apps::name::NAME,
+                    200usize,
+                ));
+            }
+            Ok(())
+        }
+    }
+    impl ::diesel_builders::ValidateColumn<apps::public_key>
+        for <apps::table as ::diesel_builders::TableExt>::NewValues
+    {
+        type Error = ::validation_errors::ValidationError;
+        #[inline]
+        fn validate_column(public_key: &Vec<u8>) -> Result<(), Self::Error> {
+            use diesel::Column;
+            if public_key.len() != 32usize {
+                return Err(::validation_errors::ValidationError::check_violated(
+                    <crate::apps::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                    &[crate::apps::public_key::NAME],
+                    "octet_length(public_key) = 32",
+                ));
+            }
+            Ok(())
+        }
+    }
+    impl App {
+        /// Returns the primary key of this row.
+        #[inline]
+        #[must_use]
+        pub fn key(&self) -> AppKey {
+            AppKey { namespace_id: self.namespace_id, id: self.id }
+        }
+        /// Returns the key of the `organizations` row that foreign key `apps
+        /// (organization_namespace_id, organization_id) REFERENCES
+        /// organizations (namespace_id, id)` references.
+        #[inline]
+        #[must_use]
+        pub fn organization_key(&self) -> ::aps_organizations::OrganizationKey {
+            ::aps_organizations::OrganizationKey {
+                namespace_id: self.organization_namespace_id,
+                id: self.organization_id,
+            }
+        }
+    }
+    /// The primary key of a row of `apps`.
+    #[derive(
+        Copy,
+        Clone,
+        Debug,
+        Hash,
+        Ord,
+        PartialOrd,
+        Eq,
+        PartialEq,
+        ::serde::Serialize,
+        ::serde::Deserialize,
+    )]
+    pub struct AppKey {
+        /// The `namespace_id` column of the key.
+        pub namespace_id: ::rosetta_uuid::Uuid,
+        /// The `id` column of the key.
+        pub id: ::rosetta_uuid::Uuid,
+    }
+    /// Sets the primary key of a `apps` row from one key on its builder.
+    pub trait SetAppKey: Sized {
+        /// Sets every column of the primary key from `key`.
+        fn key_ref(&mut self, key: AppKey) -> &mut Self;
+        /// Sets every column of the primary key from `key`.
+        #[inline]
+        #[must_use]
+        fn key(mut self, key: AppKey) -> Self {
+            self.key_ref(key);
+            self
+        }
+    }
+    impl<T> SetAppKey for T
+    where
+        T: ::diesel::associations::HasTable<Table = apps::table>
+            + ::diesel_builders::SetColumn<apps::namespace_id>
+            + ::diesel_builders::SetColumn<apps::id>,
+    {
+        #[inline]
+        fn key_ref(&mut self, key: AppKey) -> &mut Self {
+            ::diesel_builders::SetColumn::<apps::namespace_id>::set_column(self, key.namespace_id);
+            ::diesel_builders::SetColumn::<apps::id>::set_column(self, key.id);
+            self
+        }
+    }
+    impl ::diesel::expression_methods::EqAll<AppKey> for (apps::namespace_id, apps::id) {
+        type Output = <(apps::namespace_id, apps::id) as ::diesel::expression_methods::EqAll<(
+            ::rosetta_uuid::Uuid,
+            ::rosetta_uuid::Uuid,
+        )>>::Output;
+        #[inline]
+        fn eq_all(self, key: AppKey) -> Self::Output {
+            ::diesel::expression_methods::EqAll::eq_all(self, (key.namespace_id, key.id))
+        }
+    }
+    /// Sets the `organization_namespace_id, organization_id` columns of a
+    /// `apps` row from one key on its builder.
+    pub trait SetAppOrganizationKey: Sized {
+        /// Sets `organization_namespace_id`, `organization_id` from `key`.
+        fn organization_key_ref(&mut self, key: ::aps_organizations::OrganizationKey) -> &mut Self;
+        /// Sets `organization_namespace_id`, `organization_id` from `key`.
+        #[inline]
+        #[must_use]
+        fn organization_key(mut self, key: ::aps_organizations::OrganizationKey) -> Self {
+            self.organization_key_ref(key);
+            self
+        }
+    }
+    impl<T> SetAppOrganizationKey for T
+    where
+        T: ::diesel_builders::SetColumn<apps::organization_namespace_id>
+            + ::diesel_builders::SetColumn<apps::organization_id>,
+    {
+        #[inline]
+        fn organization_key_ref(&mut self, key: ::aps_organizations::OrganizationKey) -> &mut Self {
+            ::diesel_builders::SetColumn::<apps::organization_namespace_id>::set_column(
+                self,
+                key.namespace_id,
+            );
+            ::diesel_builders::SetColumn::<apps::organization_id>::set_column(self, key.id);
+            self
+        }
+    }
+    ::diesel::allow_tables_to_appear_in_same_query!(apps, ::aps_organizations::organizations);
+}
+pub use apps_model::*;
 pub mod drawing_poses_model {
     #[derive(
         Clone,
@@ -241,9 +1151,9 @@ pub mod grantees_model {
     /// in.
     #[table_model(error = ::validation_errors::ValidationError)]
     #[table_model(record_error = ::validation_errors::ValidationError)]
-    #[diesel(belongs_to(aps_users::Namespace, foreign_key = namespace_id))]
+    #[diesel(belongs_to(aps_organizations::Namespace, foreign_key = namespace_id))]
     #[diesel(primary_key(namespace_id, id))]
-    #[table_model(foreign_key((namespace_id), (::aps_users::namespaces::id)))]
+    #[table_model(foreign_key((namespace_id), (::aps_organizations::namespaces::id)))]
     #[diesel(table_name = grantees)]
     pub struct Grantee {
         /// Namespace containing the grantee identity.
@@ -372,7 +1282,7 @@ pub mod grantees_model {
             ::diesel::expression_methods::EqAll::eq_all(self, (key.namespace_id, key.id))
         }
     }
-    ::diesel::allow_tables_to_appear_in_same_query!(grantees, ::aps_users::namespaces);
+    ::diesel::allow_tables_to_appear_in_same_query!(grantees, ::aps_organizations::namespaces);
 }
 pub use grantees_model::*;
 pub mod invitations_model {
@@ -602,7 +1512,7 @@ pub mod invitations_model {
     );
 }
 pub use invitations_model::*;
-pub mod memberships_model {
+pub mod namespaces_model {
     #[derive(
         Copy,
         Clone,
@@ -617,222 +1527,53 @@ pub mod memberships_model {
         ::diesel::Queryable,
         ::diesel::Selectable,
         ::diesel::Identifiable,
-        ::diesel::Associations,
         ::diesel_builders::prelude::TableModel,
     )]
-    /// User membership and activation state within each organization.
+    /// Holds no reference to its owner, which names it through
+    /// `owned_namespace_id`, so a namespace outlives its owner.
     #[table_model(error = ::validation_errors::ValidationError)]
     #[table_model(record_error = ::validation_errors::ValidationError)]
-    #[diesel(belongs_to(aps_users::User, foreign_key = user_id))]
-    #[diesel(primary_key(organization_namespace_id, organization_id, user_id))]
-    #[table_model(
-        foreign_key(
-            (organization_namespace_id, organization_id),
-            (
-                ::aps_organizations::organizations::namespace_id,
-                ::aps_organizations::organizations::id
-            )
-        )
-    )]
-    #[table_model(foreign_key((user_id), (::aps_users::users::id)))]
-    #[diesel(table_name = memberships)]
-    pub struct Membership {
-        /// Namespace of the organization the user belongs to.
+    #[diesel(table_name = namespaces)]
+    pub struct Namespace {
+        /// Randomly generated namespace identifier.
+        #[table_model(default = ::rosetta_uuid::Uuid::new_v4())]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
-        organization_namespace_id: ::rosetta_uuid::Uuid,
-        /// Identifier of the organization the user belongs to.
+        id: ::rosetta_uuid::Uuid,
+        /// Whether this is the fixed namespace for public audiences.
+        #[table_model(database_default)]
         #[infallible]
-        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
-        organization_id: ::rosetta_uuid::Uuid,
-        /// Identity of the member user.
-        #[infallible]
-        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
-        user_id: ::rosetta_uuid::Uuid,
-        /// Membership status, either `active` or `deactivated`.
-        #[infallible]
-        #[diesel(sql_type = ::aps_authz_membership_state::sql_types::MembershipState)]
-        state: ::aps_authz_membership_state::MembershipState,
-        /// Namespace of the invitation associated with this membership, when
-        /// present.
-        #[infallible]
-        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
-        invitation_namespace_id: Option<::rosetta_uuid::Uuid>,
-        /// Identifier of the invitation associated with this membership, when
-        /// present.
-        #[infallible]
-        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
-        invitation_id: Option<::rosetta_uuid::Uuid>,
+        reserved: bool,
     }
-    ::diesel_builders::prelude::unique_index!(
-        memberships::invitation_namespace_id,
-        memberships::invitation_id
-    );
-    impl ::diesel_builders::ValidateRecord<memberships::table>
-        for <memberships::table as ::diesel_builders::TableExt>::NewValues
+    impl ::diesel_builders::ValidateRecord<namespaces::table>
+        for <namespaces::table as ::diesel_builders::TableExt>::NewValues
     {
         #[inline]
         fn validate_record(&self) -> Result<(), ::validation_errors::ValidationError> {
             use diesel::Column;
-            if let (Some(invitation_namespace_id), Some(invitation_id)) = (
-                <Self as diesel_builders::MayGetColumn<
-                    memberships::invitation_namespace_id,
-                >>::may_get_column_ref(self),
-                <Self as diesel_builders::MayGetColumn<
-                    memberships::invitation_id,
-                >>::may_get_column_ref(self),
-            ) && (*invitation_namespace_id).is_none() != (*invitation_id).is_none()
+            if let (Some(id), Some(reserved)) = (
+                <Self as diesel_builders::MayGetColumn<namespaces::id>>::may_get_column_ref(self),
+                <Self as diesel_builders::MayGetColumn<namespaces::reserved>>::may_get_column_ref(
+                    self,
+                ),
+            ) && *reserved
+                != (*id
+                    == ::rosetta_uuid::Uuid::from([
+                        0xbc, 0x3c, 0xf2, 0xe2, 0x76, 0x8c, 0x4a, 0xf9, 0xbf, 0x86, 0x65, 0xf2,
+                        0x33, 0x78, 0xa2, 0x12,
+                    ]))
             {
-                return Err(
-                    ::validation_errors::ValidationError::check_violated(
-                        <crate::memberships::table as ::diesel_builders::TableExt>::TABLE_NAME,
-                        &[
-                            crate::memberships::invitation_namespace_id::NAME,
-                            crate::memberships::invitation_id::NAME,
-                        ],
-                        "(invitation_namespace_id IS NULL) = (invitation_id IS NULL)",
-                    ),
-                );
+                return Err(::validation_errors::ValidationError::check_violated(
+                    <crate::namespaces::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                    &[crate::namespaces::reserved::NAME, crate::namespaces::id::NAME],
+                    "reserved = (id = 'bc3cf2e2-768c-4af9-bf86-65f23378a212'::UUID)",
+                ));
             }
             Ok(())
         }
     }
-    impl Membership {
-        /// Returns the primary key of this row.
-        #[inline]
-        #[must_use]
-        pub fn key(&self) -> MembershipKey {
-            MembershipKey {
-                organization_namespace_id: self.organization_namespace_id,
-                organization_id: self.organization_id,
-                user_id: self.user_id,
-            }
-        }
-        /// Returns the key of the `organizations` row that foreign key
-        /// `memberships (organization_namespace_id, organization_id) REFERENCES
-        /// organizations (namespace_id, id)` references.
-        #[inline]
-        #[must_use]
-        pub fn organization_key(&self) -> ::aps_organizations::OrganizationKey {
-            ::aps_organizations::OrganizationKey {
-                namespace_id: self.organization_namespace_id,
-                id: self.organization_id,
-            }
-        }
-    }
-    /// The primary key of a row of `memberships`.
-    #[derive(
-        Copy,
-        Clone,
-        Debug,
-        Hash,
-        Ord,
-        PartialOrd,
-        Eq,
-        PartialEq,
-        ::serde::Serialize,
-        ::serde::Deserialize,
-    )]
-    pub struct MembershipKey {
-        /// The `organization_namespace_id` column of the key.
-        pub organization_namespace_id: ::rosetta_uuid::Uuid,
-        /// The `organization_id` column of the key.
-        pub organization_id: ::rosetta_uuid::Uuid,
-        /// The `user_id` column of the key.
-        pub user_id: ::rosetta_uuid::Uuid,
-    }
-    /// Sets the primary key of a `memberships` row from one key on its builder.
-    pub trait SetMembershipKey: Sized {
-        /// Sets every column of the primary key from `key`.
-        fn key_ref(&mut self, key: MembershipKey) -> &mut Self;
-        /// Sets every column of the primary key from `key`.
-        #[inline]
-        #[must_use]
-        fn key(mut self, key: MembershipKey) -> Self {
-            self.key_ref(key);
-            self
-        }
-    }
-    impl<T> SetMembershipKey for T
-    where
-        T: ::diesel::associations::HasTable<Table = memberships::table>
-            + ::diesel_builders::SetColumn<memberships::organization_namespace_id>
-            + ::diesel_builders::SetColumn<memberships::organization_id>
-            + ::diesel_builders::SetColumn<memberships::user_id>,
-    {
-        #[inline]
-        fn key_ref(&mut self, key: MembershipKey) -> &mut Self {
-            ::diesel_builders::SetColumn::<memberships::organization_namespace_id>::set_column(
-                self,
-                key.organization_namespace_id,
-            );
-            ::diesel_builders::SetColumn::<memberships::organization_id>::set_column(
-                self,
-                key.organization_id,
-            );
-            ::diesel_builders::SetColumn::<memberships::user_id>::set_column(self, key.user_id);
-            self
-        }
-    }
-    impl ::diesel::expression_methods::EqAll<MembershipKey>
-        for (
-            memberships::organization_namespace_id,
-            memberships::organization_id,
-            memberships::user_id,
-        )
-    {
-        type Output = <(
-            memberships::organization_namespace_id,
-            memberships::organization_id,
-            memberships::user_id,
-        ) as ::diesel::expression_methods::EqAll<(
-            ::rosetta_uuid::Uuid,
-            ::rosetta_uuid::Uuid,
-            ::rosetta_uuid::Uuid,
-        )>>::Output;
-        #[inline]
-        fn eq_all(self, key: MembershipKey) -> Self::Output {
-            ::diesel::expression_methods::EqAll::eq_all(
-                self,
-                (key.organization_namespace_id, key.organization_id, key.user_id),
-            )
-        }
-    }
-    /// Sets the `organization_namespace_id, organization_id` columns of a
-    /// `memberships` row from one key on its builder.
-    pub trait SetMembershipOrganizationKey: Sized {
-        /// Sets `organization_namespace_id`, `organization_id` from `key`.
-        fn organization_key_ref(&mut self, key: ::aps_organizations::OrganizationKey) -> &mut Self;
-        /// Sets `organization_namespace_id`, `organization_id` from `key`.
-        #[inline]
-        #[must_use]
-        fn organization_key(mut self, key: ::aps_organizations::OrganizationKey) -> Self {
-            self.organization_key_ref(key);
-            self
-        }
-    }
-    impl<T> SetMembershipOrganizationKey for T
-    where
-        T: ::diesel_builders::SetColumn<memberships::organization_namespace_id>
-            + ::diesel_builders::SetColumn<memberships::organization_id>,
-    {
-        #[inline]
-        fn organization_key_ref(&mut self, key: ::aps_organizations::OrganizationKey) -> &mut Self {
-            ::diesel_builders::SetColumn::<memberships::organization_namespace_id>::set_column(
-                self,
-                key.namespace_id,
-            );
-            ::diesel_builders::SetColumn::<memberships::organization_id>::set_column(self, key.id);
-            self
-        }
-    }
-    ::diesel::allow_tables_to_appear_in_same_query!(
-        memberships,
-        ::aps_organizations::organizations
-    );
-    ::diesel::allow_tables_to_appear_in_same_query!(memberships, ::aps_users::users);
 }
-pub use memberships_model::*;
+pub use namespaces_model::*;
 pub mod organizations_model {
     #[derive(
         Copy,
@@ -1216,203 +1957,6 @@ pub mod share_links_model {
     );
 }
 pub use share_links_model::*;
-pub mod team_members_model {
-    #[derive(
-        Copy,
-        Clone,
-        Debug,
-        Hash,
-        Ord,
-        PartialOrd,
-        Eq,
-        PartialEq,
-        ::serde::Serialize,
-        ::serde::Deserialize,
-        ::diesel::Queryable,
-        ::diesel::Selectable,
-        ::diesel::Identifiable,
-        ::diesel_builders::prelude::TableModel,
-    )]
-    /// Organization members assigned a role in a team.
-    #[diesel(primary_key(team_namespace_id, team_id, user_id))]
-    #[table_model(
-        foreign_key(
-            (organization_namespace_id, organization_id, team_namespace_id, team_id),
-            (
-                ::aps_organizations::teams::organization_namespace_id,
-                ::aps_organizations::teams::organization_id,
-                ::aps_organizations::teams::namespace_id,
-                ::aps_organizations::teams::id
-            )
-        )
-    )]
-    #[table_model(
-        foreign_key(
-            (organization_namespace_id, organization_id, user_id),
-            (
-                ::aps_organizations::memberships::organization_namespace_id,
-                ::aps_organizations::memberships::organization_id,
-                ::aps_organizations::memberships::user_id
-            )
-        )
-    )]
-    #[diesel(table_name = team_members)]
-    pub struct TeamMember {
-        /// Namespace of the team receiving the member.
-        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
-        team_namespace_id: ::rosetta_uuid::Uuid,
-        /// Identifier of the team receiving the member.
-        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
-        team_id: ::rosetta_uuid::Uuid,
-        /// Namespace of the organization shared by the team and membership.
-        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
-        organization_namespace_id: ::rosetta_uuid::Uuid,
-        /// Identifier of the organization shared by the team and membership.
-        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
-        organization_id: ::rosetta_uuid::Uuid,
-        /// Identity of the organization member assigned to the team.
-        #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
-        user_id: ::rosetta_uuid::Uuid,
-        /// Team privilege level, either `member` or `admin`.
-        #[diesel(sql_type = ::aps_authz_team_role::sql_types::TeamRole)]
-        team_role: ::aps_authz_team_role::TeamRole,
-    }
-    impl TeamMember {
-        /// Returns the primary key of this row.
-        #[inline]
-        #[must_use]
-        pub fn key(&self) -> TeamMemberKey {
-            TeamMemberKey {
-                team_namespace_id: self.team_namespace_id,
-                team_id: self.team_id,
-                user_id: self.user_id,
-            }
-        }
-        /// Returns the key of the `memberships` row that foreign key
-        /// `team_members (organization_namespace_id, organization_id, user_id)
-        /// REFERENCES memberships (organization_namespace_id, organization_id,
-        /// user_id)` references.
-        #[inline]
-        #[must_use]
-        pub fn membership_key(&self) -> ::aps_organizations::MembershipKey {
-            ::aps_organizations::MembershipKey {
-                organization_namespace_id: self.organization_namespace_id,
-                organization_id: self.organization_id,
-                user_id: self.user_id,
-            }
-        }
-    }
-    /// The primary key of a row of `team_members`.
-    #[derive(
-        Copy,
-        Clone,
-        Debug,
-        Hash,
-        Ord,
-        PartialOrd,
-        Eq,
-        PartialEq,
-        ::serde::Serialize,
-        ::serde::Deserialize,
-    )]
-    pub struct TeamMemberKey {
-        /// The `team_namespace_id` column of the key.
-        pub team_namespace_id: ::rosetta_uuid::Uuid,
-        /// The `team_id` column of the key.
-        pub team_id: ::rosetta_uuid::Uuid,
-        /// The `user_id` column of the key.
-        pub user_id: ::rosetta_uuid::Uuid,
-    }
-    /// Sets the primary key of a `team_members` row from one key on its
-    /// builder.
-    pub trait SetTeamMemberKey: Sized {
-        /// Sets every column of the primary key from `key`.
-        fn key_ref(&mut self, key: TeamMemberKey) -> &mut Self;
-        /// Sets every column of the primary key from `key`.
-        #[inline]
-        #[must_use]
-        fn key(mut self, key: TeamMemberKey) -> Self {
-            self.key_ref(key);
-            self
-        }
-    }
-    impl<T> SetTeamMemberKey for T
-    where
-        T: ::diesel::associations::HasTable<Table = team_members::table>
-            + ::diesel_builders::SetColumn<team_members::team_namespace_id>
-            + ::diesel_builders::SetColumn<team_members::team_id>
-            + ::diesel_builders::SetColumn<team_members::user_id>,
-    {
-        #[inline]
-        fn key_ref(&mut self, key: TeamMemberKey) -> &mut Self {
-            ::diesel_builders::SetColumn::<team_members::team_namespace_id>::set_column(
-                self,
-                key.team_namespace_id,
-            );
-            ::diesel_builders::SetColumn::<team_members::team_id>::set_column(self, key.team_id);
-            ::diesel_builders::SetColumn::<team_members::user_id>::set_column(self, key.user_id);
-            self
-        }
-    }
-    impl ::diesel::expression_methods::EqAll<TeamMemberKey>
-        for (team_members::team_namespace_id, team_members::team_id, team_members::user_id)
-    {
-        type Output = <(
-            team_members::team_namespace_id,
-            team_members::team_id,
-            team_members::user_id,
-        ) as ::diesel::expression_methods::EqAll<(
-            ::rosetta_uuid::Uuid,
-            ::rosetta_uuid::Uuid,
-            ::rosetta_uuid::Uuid,
-        )>>::Output;
-        #[inline]
-        fn eq_all(self, key: TeamMemberKey) -> Self::Output {
-            ::diesel::expression_methods::EqAll::eq_all(
-                self,
-                (key.team_namespace_id, key.team_id, key.user_id),
-            )
-        }
-    }
-    /// Sets the `organization_namespace_id, organization_id, user_id` columns
-    /// of a `team_members` row from one key on its builder.
-    pub trait SetTeamMemberMembershipKey: Sized {
-        /// Sets `organization_namespace_id`, `organization_id`, `user_id` from
-        /// `key`.
-        fn membership_key_ref(&mut self, key: ::aps_organizations::MembershipKey) -> &mut Self;
-        /// Sets `organization_namespace_id`, `organization_id`, `user_id` from
-        /// `key`.
-        #[inline]
-        #[must_use]
-        fn membership_key(mut self, key: ::aps_organizations::MembershipKey) -> Self {
-            self.membership_key_ref(key);
-            self
-        }
-    }
-    impl<T> SetTeamMemberMembershipKey for T
-    where
-        T: ::diesel_builders::SetColumn<team_members::organization_namespace_id>
-            + ::diesel_builders::SetColumn<team_members::organization_id>
-            + ::diesel_builders::SetColumn<team_members::user_id>,
-    {
-        #[inline]
-        fn membership_key_ref(&mut self, key: ::aps_organizations::MembershipKey) -> &mut Self {
-            ::diesel_builders::SetColumn::<team_members::organization_namespace_id>::set_column(
-                self,
-                key.organization_namespace_id,
-            );
-            ::diesel_builders::SetColumn::<team_members::organization_id>::set_column(
-                self,
-                key.organization_id,
-            );
-            ::diesel_builders::SetColumn::<team_members::user_id>::set_column(self, key.user_id);
-            self
-        }
-    }
-    ::diesel::allow_tables_to_appear_in_same_query!(team_members, ::aps_organizations::memberships);
-    ::diesel::allow_tables_to_appear_in_same_query!(team_members, ::aps_organizations::teams);
-}
-pub use team_members_model::*;
 pub mod teams_model {
     #[derive(
         Copy,
