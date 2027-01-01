@@ -822,12 +822,12 @@ pub mod procedure_template_step_time_limits_model {
                 organization_id
             ),
             (
-                ::aps_quantity_kinds::value_declarations::owner_namespace_id,
-                ::aps_quantity_kinds::value_declarations::owner_id,
-                ::aps_quantity_kinds::value_declarations::namespace_id,
-                ::aps_quantity_kinds::value_declarations::id,
-                ::aps_quantity_kinds::value_declarations::organization_namespace_id,
-                ::aps_quantity_kinds::value_declarations::organization_id
+                ::aps_value_kinds::value_declarations::owner_namespace_id,
+                ::aps_value_kinds::value_declarations::owner_id,
+                ::aps_value_kinds::value_declarations::namespace_id,
+                ::aps_value_kinds::value_declarations::id,
+                ::aps_value_kinds::value_declarations::organization_namespace_id,
+                ::aps_value_kinds::value_declarations::organization_id
             )
         )
     )]
@@ -1034,7 +1034,7 @@ pub mod procedure_template_step_time_limits_model {
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         procedure_template_step_time_limits,
-        ::aps_quantity_kinds::value_declarations
+        ::aps_value_kinds::value_declarations
     );
 }
 pub use procedure_template_step_time_limits_model::*;
@@ -1092,12 +1092,12 @@ pub mod procedure_template_steps_model {
                 for_each_variable_storage_id
             ),
             (
-                ::aps_quantity_kinds::value_declarations::owner_namespace_id,
-                ::aps_quantity_kinds::value_declarations::owner_id,
-                ::aps_quantity_kinds::value_declarations::namespace_id,
-                ::aps_quantity_kinds::value_declarations::id,
-                ::aps_quantity_kinds::value_declarations::value_kind_id,
-                ::aps_quantity_kinds::value_declarations::storage_id
+                ::aps_value_kinds::value_declarations::owner_namespace_id,
+                ::aps_value_kinds::value_declarations::owner_id,
+                ::aps_value_kinds::value_declarations::namespace_id,
+                ::aps_value_kinds::value_declarations::id,
+                ::aps_value_kinds::value_declarations::value_kind_id,
+                ::aps_value_kinds::value_declarations::storage_id
             )
         )
     )]
@@ -1674,7 +1674,7 @@ pub mod procedure_template_steps_model {
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         procedure_template_steps,
-        ::aps_quantity_kinds::value_declarations
+        ::aps_value_kinds::value_declarations
     );
 }
 pub use procedure_template_steps_model::*;

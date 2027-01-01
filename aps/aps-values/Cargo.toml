@@ -22,7 +22,7 @@ aps-assets.workspace = true
 aps-resources.workspace = true
 aps-asset_models.workspace = true
 aps-table_names.workspace = true
-aps-quantity_kinds.workspace = true
+aps-value_kinds.workspace = true
 
 [lints]
 workspace = true

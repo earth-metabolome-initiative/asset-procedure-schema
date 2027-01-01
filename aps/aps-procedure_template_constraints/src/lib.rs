@@ -19,18 +19,18 @@ pub mod catalog_function_parameters_model {
     )]
     /// A parameter of a catalog function, keyed in the reserved namespace of
     /// catalog parameters.
-    #[table_model(ancestors(aps_quantity_kinds::value_declarations))]
+    #[table_model(ancestors(aps_value_kinds::value_declarations))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[table_model(record_error = ::validation_errors::ValidationError)]
-    #[diesel(belongs_to(aps_quantity_kinds::UnitRule, foreign_key = unit_rule_id))]
+    #[diesel(belongs_to(aps_value_kinds::UnitRule, foreign_key = unit_rule_id))]
     #[diesel(primary_key(owner_namespace_id, owner_id, namespace_id, id))]
     #[table_model(
         foreign_key(
             (catalog_function_id, owner_namespace_id, owner_id),
             (
-                ::aps_quantity_kinds::catalog_functions::id,
-                ::aps_quantity_kinds::catalog_functions::owner_namespace_id,
-                ::aps_quantity_kinds::catalog_functions::owner_id
+                ::aps_value_kinds::catalog_functions::id,
+                ::aps_value_kinds::catalog_functions::owner_namespace_id,
+                ::aps_value_kinds::catalog_functions::owner_id
             )
         )
     )]
@@ -44,9 +44,9 @@ pub mod catalog_function_parameters_model {
             )
         )
     )]
-    #[table_model(foreign_key((unit_rule_id), (::aps_quantity_kinds::unit_rules::id)))]
+    #[table_model(foreign_key((unit_rule_id), (::aps_value_kinds::unit_rules::id)))]
     #[table_model(default(
-        aps_quantity_kinds::value_declarations::table_name_id,
+        aps_value_kinds::value_declarations::table_name_id,
         ::aps_public_table_kind::TableKind::CatalogFunctionParameters
     ))]
     #[diesel(table_name = catalog_function_parameters)]
@@ -93,11 +93,11 @@ pub mod catalog_function_parameters_model {
         #[infallible]
         over_for_each: bool,
         /// Kind of the declaration.
-        #[same_as(aps_quantity_kinds::value_declarations::value_kind_id)]
+        #[same_as(aps_value_kinds::value_declarations::value_kind_id)]
         #[infallible]
         value_kind_id: String,
         /// Unit of the declaration, empty where it names none.
-        #[same_as(aps_quantity_kinds::value_declarations::unit_text)]
+        #[same_as(aps_value_kinds::value_declarations::unit_text)]
         #[table_model(database_default)]
         #[infallible]
         unit_text: String,
@@ -364,7 +364,7 @@ pub mod catalog_function_parameters_model {
             Ok(())
         }
     }
-    impl ::diesel_builders::GetColumn<aps_quantity_kinds::value_declarations::owner_namespace_id>
+    impl ::diesel_builders::GetColumn<aps_value_kinds::value_declarations::owner_namespace_id>
         for CatalogFunctionParameter
     {
         fn get_column_ref(
@@ -373,7 +373,7 @@ pub mod catalog_function_parameters_model {
             &self.owner_namespace_id
         }
     }
-    impl ::diesel_builders::GetColumn<aps_quantity_kinds::value_declarations::owner_id>
+    impl ::diesel_builders::GetColumn<aps_value_kinds::value_declarations::owner_id>
         for CatalogFunctionParameter
     {
         fn get_column_ref(
@@ -383,7 +383,7 @@ pub mod catalog_function_parameters_model {
             &self.owner_id
         }
     }
-    impl ::diesel_builders::GetColumn<aps_quantity_kinds::value_declarations::namespace_id>
+    impl ::diesel_builders::GetColumn<aps_value_kinds::value_declarations::namespace_id>
         for CatalogFunctionParameter
     {
         fn get_column_ref(
@@ -392,7 +392,7 @@ pub mod catalog_function_parameters_model {
             &self.namespace_id
         }
     }
-    impl ::diesel_builders::GetColumn<aps_quantity_kinds::value_declarations::id>
+    impl ::diesel_builders::GetColumn<aps_value_kinds::value_declarations::id>
         for CatalogFunctionParameter
     {
         fn get_column_ref(
@@ -458,11 +458,10 @@ pub mod catalog_function_parameters_model {
             + ::diesel_builders::SetColumn<catalog_function_parameters::owner_id>
             + ::diesel_builders::SetColumn<catalog_function_parameters::namespace_id>
             + ::diesel_builders::SetColumn<catalog_function_parameters::id>
-            + ::diesel_builders::SetColumn<
-                ::aps_quantity_kinds::value_declarations::owner_namespace_id,
-            > + ::diesel_builders::SetColumn<::aps_quantity_kinds::value_declarations::owner_id>
-            + ::diesel_builders::SetColumn<::aps_quantity_kinds::value_declarations::namespace_id>
-            + ::diesel_builders::SetColumn<::aps_quantity_kinds::value_declarations::id>,
+            + ::diesel_builders::SetColumn<::aps_value_kinds::value_declarations::owner_namespace_id>
+            + ::diesel_builders::SetColumn<::aps_value_kinds::value_declarations::owner_id>
+            + ::diesel_builders::SetColumn<::aps_value_kinds::value_declarations::namespace_id>
+            + ::diesel_builders::SetColumn<::aps_value_kinds::value_declarations::id>,
     {
         #[inline]
         fn key_ref(&mut self, key: CatalogFunctionParameterKey) -> &mut Self {
@@ -481,21 +480,21 @@ pub mod catalog_function_parameters_model {
                 self, key.id,
             );
             ::diesel_builders::SetColumn::<
-                ::aps_quantity_kinds::value_declarations::owner_namespace_id,
+                ::aps_value_kinds::value_declarations::owner_namespace_id,
             >::set_column(self, key.owner_namespace_id);
             ::diesel_builders::SetColumn::<
-                ::aps_quantity_kinds::value_declarations::owner_id,
+                ::aps_value_kinds::value_declarations::owner_id,
             >::set_column(self, key.owner_id);
             ::diesel_builders::SetColumn::<
-                ::aps_quantity_kinds::value_declarations::namespace_id,
+                ::aps_value_kinds::value_declarations::namespace_id,
             >::set_column(self, key.namespace_id);
-            ::diesel_builders::SetColumn::<
-                ::aps_quantity_kinds::value_declarations::id,
-            >::set_column(self, key.id);
+            ::diesel_builders::SetColumn::<::aps_value_kinds::value_declarations::id>::set_column(
+                self, key.id,
+            );
             self
         }
     }
-    impl From<CatalogFunctionParameterKey> for ::aps_quantity_kinds::ValueDeclarationKey {
+    impl From<CatalogFunctionParameterKey> for ::aps_value_kinds::ValueDeclarationKey {
         #[inline]
         fn from(key: CatalogFunctionParameterKey) -> Self {
             Self {
@@ -535,15 +534,15 @@ pub mod catalog_function_parameters_model {
     }
     ::diesel::allow_tables_to_appear_in_same_query!(
         catalog_function_parameters,
-        ::aps_quantity_kinds::catalog_functions
+        ::aps_value_kinds::catalog_functions
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         catalog_function_parameters,
-        ::aps_quantity_kinds::unit_rules
+        ::aps_value_kinds::unit_rules
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         catalog_function_parameters,
-        ::aps_quantity_kinds::value_declarations
+        ::aps_value_kinds::value_declarations
     );
 }
 pub use catalog_function_parameters_model::*;
@@ -1027,12 +1026,12 @@ pub mod procedure_template_constraint_arguments_model {
                 organization_id
             ),
             (
-                ::aps_quantity_kinds::value_declarations::owner_namespace_id,
-                ::aps_quantity_kinds::value_declarations::owner_id,
-                ::aps_quantity_kinds::value_declarations::namespace_id,
-                ::aps_quantity_kinds::value_declarations::id,
-                ::aps_quantity_kinds::value_declarations::organization_namespace_id,
-                ::aps_quantity_kinds::value_declarations::organization_id
+                ::aps_value_kinds::value_declarations::owner_namespace_id,
+                ::aps_value_kinds::value_declarations::owner_id,
+                ::aps_value_kinds::value_declarations::namespace_id,
+                ::aps_value_kinds::value_declarations::id,
+                ::aps_value_kinds::value_declarations::organization_namespace_id,
+                ::aps_value_kinds::value_declarations::organization_id
             )
         )
     )]
@@ -1279,7 +1278,7 @@ pub mod procedure_template_constraint_arguments_model {
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         procedure_template_constraint_arguments,
-        ::aps_quantity_kinds::value_declarations
+        ::aps_value_kinds::value_declarations
     );
 }
 pub use procedure_template_constraint_arguments_model::*;
@@ -1302,10 +1301,7 @@ pub mod procedure_template_constraints_model {
     )]
     /// A constraint catalog function a run of the template meets at completion.
     #[diesel(
-        belongs_to(
-            aps_quantity_kinds::CatalogFunction,
-            foreign_key = catalog_function_id
-        )
+        belongs_to(aps_value_kinds::CatalogFunction, foreign_key = catalog_function_id)
     )]
     #[diesel(primary_key(
         procedure_template_namespace_id,
@@ -1332,7 +1328,7 @@ pub mod procedure_template_constraints_model {
         )
     )]
     #[table_model(
-        foreign_key((catalog_function_id), (::aps_quantity_kinds::catalog_functions::id))
+        foreign_key((catalog_function_id), (::aps_value_kinds::catalog_functions::id))
     )]
     #[diesel(table_name = procedure_template_constraints)]
     pub struct ProcedureTemplateConstraint {
@@ -1488,7 +1484,7 @@ pub mod procedure_template_constraints_model {
     }
     ::diesel::allow_tables_to_appear_in_same_query!(
         procedure_template_constraints,
-        ::aps_quantity_kinds::catalog_functions
+        ::aps_value_kinds::catalog_functions
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         procedure_template_constraints,
@@ -1574,12 +1570,12 @@ pub mod procedure_template_derived_arguments_model {
                 organization_id
             ),
             (
-                ::aps_quantity_kinds::value_declarations::owner_namespace_id,
-                ::aps_quantity_kinds::value_declarations::owner_id,
-                ::aps_quantity_kinds::value_declarations::namespace_id,
-                ::aps_quantity_kinds::value_declarations::id,
-                ::aps_quantity_kinds::value_declarations::organization_namespace_id,
-                ::aps_quantity_kinds::value_declarations::organization_id
+                ::aps_value_kinds::value_declarations::owner_namespace_id,
+                ::aps_value_kinds::value_declarations::owner_id,
+                ::aps_value_kinds::value_declarations::namespace_id,
+                ::aps_value_kinds::value_declarations::id,
+                ::aps_value_kinds::value_declarations::organization_namespace_id,
+                ::aps_value_kinds::value_declarations::organization_id
             )
         )
     )]
@@ -1750,7 +1746,7 @@ pub mod procedure_template_derived_arguments_model {
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         procedure_template_derived_arguments,
-        ::aps_quantity_kinds::value_declarations
+        ::aps_value_kinds::value_declarations
     );
 }
 pub use procedure_template_derived_arguments_model::*;
@@ -1786,12 +1782,12 @@ pub mod procedure_template_derived_variables_model {
                 organization_id
             ),
             (
-                ::aps_quantity_kinds::value_declarations::owner_namespace_id,
-                ::aps_quantity_kinds::value_declarations::owner_id,
-                ::aps_quantity_kinds::value_declarations::namespace_id,
-                ::aps_quantity_kinds::value_declarations::id,
-                ::aps_quantity_kinds::value_declarations::organization_namespace_id,
-                ::aps_quantity_kinds::value_declarations::organization_id
+                ::aps_value_kinds::value_declarations::owner_namespace_id,
+                ::aps_value_kinds::value_declarations::owner_id,
+                ::aps_value_kinds::value_declarations::namespace_id,
+                ::aps_value_kinds::value_declarations::id,
+                ::aps_value_kinds::value_declarations::organization_namespace_id,
+                ::aps_value_kinds::value_declarations::organization_id
             )
         )
     )]
@@ -1825,13 +1821,13 @@ pub mod procedure_template_derived_variables_model {
                 result_kind_id
             ),
             (
-                ::aps_quantity_kinds::value_declarations::owner_namespace_id,
-                ::aps_quantity_kinds::value_declarations::owner_id,
-                ::aps_quantity_kinds::value_declarations::namespace_id,
-                ::aps_quantity_kinds::value_declarations::id,
-                ::aps_quantity_kinds::value_declarations::organization_namespace_id,
-                ::aps_quantity_kinds::value_declarations::organization_id,
-                ::aps_quantity_kinds::value_declarations::value_kind_id
+                ::aps_value_kinds::value_declarations::owner_namespace_id,
+                ::aps_value_kinds::value_declarations::owner_id,
+                ::aps_value_kinds::value_declarations::namespace_id,
+                ::aps_value_kinds::value_declarations::id,
+                ::aps_value_kinds::value_declarations::organization_namespace_id,
+                ::aps_value_kinds::value_declarations::organization_id,
+                ::aps_value_kinds::value_declarations::value_kind_id
             )
         )
     )]
@@ -1839,8 +1835,8 @@ pub mod procedure_template_derived_variables_model {
         foreign_key(
             (catalog_function_id, result_kind_id),
             (
-                ::aps_quantity_kinds::catalog_functions::id,
-                ::aps_quantity_kinds::catalog_functions::result_kind_id
+                ::aps_value_kinds::catalog_functions::id,
+                ::aps_value_kinds::catalog_functions::result_kind_id
             )
         )
     )]
@@ -1856,13 +1852,13 @@ pub mod procedure_template_derived_variables_model {
                 instructs_direction_id
             ),
             (
-                ::aps_procedure_template_step_alternatives::procedure_template_variables::namespace_id,
-                ::aps_procedure_template_step_alternatives::procedure_template_variables::id,
-                ::aps_procedure_template_step_alternatives::procedure_template_variables::procedure_template_namespace_id,
-                ::aps_procedure_template_step_alternatives::procedure_template_variables::procedure_template_id,
-                ::aps_procedure_template_step_alternatives::procedure_template_variables::organization_namespace_id,
-                ::aps_procedure_template_step_alternatives::procedure_template_variables::organization_id,
-                ::aps_procedure_template_step_alternatives::procedure_template_variables::direction_id
+                ::aps_procedure_template_origin_requirements::procedure_template_variables::namespace_id,
+                ::aps_procedure_template_origin_requirements::procedure_template_variables::id,
+                ::aps_procedure_template_origin_requirements::procedure_template_variables::procedure_template_namespace_id,
+                ::aps_procedure_template_origin_requirements::procedure_template_variables::procedure_template_id,
+                ::aps_procedure_template_origin_requirements::procedure_template_variables::organization_namespace_id,
+                ::aps_procedure_template_origin_requirements::procedure_template_variables::organization_id,
+                ::aps_procedure_template_origin_requirements::procedure_template_variables::direction_id
             )
         )
     )]
@@ -2074,11 +2070,11 @@ pub mod procedure_template_derived_variables_model {
     }
     ::diesel::allow_tables_to_appear_in_same_query!(
         procedure_template_derived_variables,
-        ::aps_quantity_kinds::catalog_functions
+        ::aps_value_kinds::catalog_functions
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         procedure_template_derived_variables,
-        ::aps_procedure_template_step_alternatives::procedure_template_variables
+        ::aps_procedure_template_origin_requirements::procedure_template_variables
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         procedure_template_derived_variables,
@@ -2086,7 +2082,7 @@ pub mod procedure_template_derived_variables_model {
     );
     ::diesel::allow_tables_to_appear_in_same_query!(
         procedure_template_derived_variables,
-        ::aps_quantity_kinds::value_declarations
+        ::aps_value_kinds::value_declarations
     );
 }
 pub use procedure_template_derived_variables_model::*;

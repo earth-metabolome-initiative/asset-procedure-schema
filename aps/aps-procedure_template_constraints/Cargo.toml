@@ -12,10 +12,10 @@ validation-errors.workspace = true
 aps-public-table_kind.workspace = true
 rosetta-uuid.workspace = true
 aps-authz-resource_kind.workspace = true
-aps-quantity_kinds.workspace = true
+aps-value_kinds.workspace = true
 aps-procedure_templates.workspace = true
 aps-values.workspace = true
-aps-procedure_template_step_alternatives.workspace = true
+aps-procedure_template_origin_requirements.workspace = true
 
 [lints]
 workspace = true

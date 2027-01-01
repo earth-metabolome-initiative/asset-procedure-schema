@@ -58,3 +58,4 @@ All notable changes to this project will be documented in this file.
 * Publishing a procedure template refuses a call of a catalog function whose result, arguments or units the function does not take.
 * Completing a run is refused when its values break a constraint of its template. A constraint with an argument that has no value is not judged.
 * A stored number is in the coherent SI unit of its declared unit, and an origin condition compares stored numbers.
+* `drawing_poses` holds where everything lies at the end of each lab scene, found by a digest of what the scenes read. A writer asks for missing ones in `drawing_pose_requests`, and the role `pose_service` alone stores them.

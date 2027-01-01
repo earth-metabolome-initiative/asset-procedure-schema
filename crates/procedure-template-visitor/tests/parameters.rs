@@ -6,12 +6,12 @@
 #[global_allocator]
 static ALLOCATOR: tikv_jemallocator::Jemalloc = tikv_jemallocator::Jemalloc;
 
-use aps_procedure_template_step_alternatives::{
-    procedure_template_step_alternatives, procedure_template_step_parameters,
+use aps_procedure_template_parameters::{
+    procedure_template_parameters, procedure_template_step_parameters,
 };
+use aps_procedure_template_step_alternatives::procedure_template_step_alternatives;
 use aps_procedure_template_steps::{ProcedureTemplateStep, procedure_template_steps};
 use aps_procedure_templates::procedure_templates;
-use aps_quantity_kinds::procedure_template_parameters;
 use aps_slot_roles::procedure_template_slots;
 use aps_test_utils::{Replica, Tenant};
 use aps_traits::{ProcedureTemplateNode, ProcedureTemplateStepNode, SlotRole};

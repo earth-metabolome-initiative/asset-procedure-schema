@@ -13,7 +13,7 @@ aps-authz-resource_kind.workspace = true
 rosetta-uuid.workspace = true
 aps-public-value_storage.workspace = true
 aps-procedure_templates.workspace = true
-aps-quantity_kinds.workspace = true
+aps-value_kinds.workspace = true
 aps-slot_roles.workspace = true
 
 [lints]

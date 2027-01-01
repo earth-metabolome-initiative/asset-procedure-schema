@@ -616,6 +616,12 @@ const ALLOWED_CASCADES: &[(&str, &str, ReferentialEvent, &str)] = &[
         "A choice is part of the declaration it lists a value of",
     ),
     (
+        "drawing_pose_requests",
+        "drawing_pose_requests_organization_namespace_id_organizati_fkey",
+        ReferentialEvent::Delete,
+        "A request asks for poses its organization alone reads",
+    ),
+    (
         "model_property_declarations",
         "model_property_declarations_declaration_owner_fkey",
         ReferentialEvent::Delete,
