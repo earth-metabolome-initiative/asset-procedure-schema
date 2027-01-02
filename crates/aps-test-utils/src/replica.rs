@@ -22,8 +22,9 @@ use connetto_core::{
     },
 };
 use diesel::{
-    Connection, QueryResult, SqliteConnection,
+    Connection, QueryResult, RunQueryDsl, SqliteConnection,
     connection::SimpleConnection,
+    dsl::sql,
     sql_types::{Binary, Bool, Integer, Nullable, Text},
     sqlite::SqliteFunctionBehavior,
 };
@@ -100,8 +101,12 @@ fn repository() -> PathBuf {
 struct ReplicaScript {
     /// The statements creating the replica.
     statements: Vec<String>,
-    /// The statements run before every `COMMIT` of a writing transaction.
+    /// The statements run before the `COMMIT` of a transaction with a check
+    /// queued.
     before_commit: Vec<String>,
+    /// The query answering one row while a check is queued, `None` when the
+    /// schema defers none.
+    pending_checks: Option<String>,
     /// The helpers every connection registers as table-valued functions
     /// before running any statement.
     functions: Vec<ReplicaFunction>,
@@ -128,6 +133,7 @@ impl From<&TranslationReport> for ReplicaScript {
         Self {
             statements: script.iter().map(ToString::to_string).collect(),
             before_commit: script.before_commit.iter().map(ToString::to_string).collect(),
+            pending_checks: script.pending_checks.as_ref().map(ToString::to_string),
             functions: script.functions.iter().map(ReplicaFunction::from).collect(),
             warnings: report.warnings.iter().map(ToString::to_string).collect(),
         }
@@ -482,8 +488,13 @@ impl Replica {
     ) -> QueryResult<T> {
         self.connection.transaction(|connection| {
             let value = write(connection)?;
-            for statement in &SCRIPT.before_commit {
-                connection.batch_execute(statement)?;
+            if let Some(pending) = &SCRIPT.pending_checks
+                && diesel::select(sql::<Bool>(&format!("EXISTS ({pending})")))
+                    .get_result(connection)?
+            {
+                for statement in &SCRIPT.before_commit {
+                    connection.batch_execute(statement)?;
+                }
             }
             Ok(value)
         })
