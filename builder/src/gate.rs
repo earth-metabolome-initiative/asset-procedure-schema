@@ -247,6 +247,12 @@ impl Schema {
         // not write.
         constrainer
             .allow_table("authorization_in_trigger", TargetName::new("procedure_values", false));
+        // `check_followed_inputs()` requires the derived values of the runs its
+        // caller writes alone, so it asks which runs those are.
+        constrainer.allow_table(
+            "authorization_in_trigger",
+            TargetName::new("procedure_stop_reversals", false),
+        );
         // A client names the asset of a binding, and `fill_procedure_asset()`
         // names it on the relatives of that binding that still name none.
         constrainer.allow_table(
@@ -291,7 +297,7 @@ impl Schema {
             "procedure_decision_flags",
             "procedure_decision_frames",
             "procedure_decision_rules",
-            "procedure_readings",
+            "recorded_readings",
             "procedure_template_failure_steps",
             "sample_step_batch_values",
             "sample_step_batches",
@@ -303,6 +309,25 @@ impl Schema {
         // outputs climb every binding of its call.
         constrainer
             .allow_function("join_on_non_key_columns", TargetName::new("origin_misses", false));
+        // `recomputed_values()` walks the derived variables of one template,
+        // a handful of rows it collects before the walk.
+        constrainer.allow_function(
+            "unindexed_recursive_join",
+            TargetName::new("recomputed_values", false),
+        );
+        // Its `means` must keep one row per variable and pass, so that its
+        // `UNION` never tells two rows apart by their mean alone.
+        constrainer
+            .allow_function("computed_float_equality", TargetName::new("recomputed_values", false));
+        // A run may execute a template another organization shares, so the
+        // organizations of the two differ. The run names its template by key.
+        for function in ["recomputed_values", "reads_as_empty"] {
+            constrainer.allow_function("cross_tenant_cap", TargetName::new(function, false));
+        }
+        constrainer.allow_function(
+            "cross_tenant_cap",
+            TargetName::new("require_derived_values", false).with_schema("authz", false),
+        );
         // An input keeps its origin while it holds exactly the passed number,
         // and `equals` compares with exactly the number the template states.
         constrainer.allow_view("float_equality", TargetName::new("passed_values", false));

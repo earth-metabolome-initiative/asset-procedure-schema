@@ -42,6 +42,7 @@ pub mod procedure_value_corrections_model {
                 procedure_id,
                 variable_namespace_id,
                 variable_id,
+                iteration,
                 version,
                 organization_namespace_id,
                 organization_id
@@ -51,6 +52,7 @@ pub mod procedure_value_corrections_model {
                 ::aps_procedure_values::procedure_values::procedure_id,
                 ::aps_procedure_values::procedure_values::variable_namespace_id,
                 ::aps_procedure_values::procedure_values::variable_id,
+                ::aps_procedure_values::procedure_values::iteration,
                 ::aps_procedure_values::procedure_values::version,
                 ::aps_procedure_values::procedure_values::organization_namespace_id,
                 ::aps_procedure_values::procedure_values::organization_id
@@ -91,6 +93,10 @@ pub mod procedure_value_corrections_model {
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         variable_id: ::rosetta_uuid::Uuid,
+        /// Pass of the corrected value.
+        #[table_model(database_default)]
+        #[infallible]
+        iteration: i64,
         /// Version the correction writes.
         version: i32,
         /// Why the value is corrected.
@@ -105,6 +111,7 @@ pub mod procedure_value_corrections_model {
         procedure_value_corrections::procedure_id,
         procedure_value_corrections::variable_namespace_id,
         procedure_value_corrections::variable_id,
+        procedure_value_corrections::iteration,
         procedure_value_corrections::version,
         procedure_value_corrections::organization_namespace_id,
         procedure_value_corrections::organization_id
@@ -375,19 +382,26 @@ pub mod procedure_values_model {
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         variable_id: ::rosetta_uuid::Uuid,
-        /// Version of the value, 1 for the first and one more for each
-        /// correction.
+        /// Pass of the repeated step a derived value covers, 1 for every other
+        /// value.
+        #[table_model(database_default)]
+        iteration: i64,
+        /// Version of the value within its pass, 1 for the first and one more
+        /// for each correction.
         #[infallible]
         version: i32,
         /// connetto user who recorded the value.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         recorded_by_id: Option<::rosetta_uuid::Uuid>,
         /// Namespace of `recorded_by_installation_id`.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         recorded_by_installation_namespace_id: Option<::rosetta_uuid::Uuid>,
         /// connetto app installation that recorded the value.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         recorded_by_installation_id: Option<::rosetta_uuid::Uuid>,
@@ -401,10 +415,28 @@ pub mod procedure_values_model {
         procedure_values::procedure_id,
         procedure_values::variable_namespace_id,
         procedure_values::variable_id,
+        procedure_values::iteration,
         procedure_values::version,
         procedure_values::organization_namespace_id,
         procedure_values::organization_id
     );
+    impl ::diesel_builders::ValidateColumn<procedure_values::iteration>
+        for <procedure_values::table as ::diesel_builders::TableExt>::NewValues
+    {
+        type Error = ::validation_errors::ValidationError;
+        #[inline]
+        fn validate_column(iteration: &i64) -> Result<(), Self::Error> {
+            use diesel::Column;
+            if iteration < &1i64 {
+                return Err(::validation_errors::ValidationError::greater_than_value(
+                    <crate::procedure_values::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                    crate::procedure_values::iteration::NAME,
+                    1f64,
+                ));
+            }
+            Ok(())
+        }
+    }
     impl ::diesel_builders::ValidateRecord<procedure_values::table>
         for <procedure_values::table as ::diesel_builders::TableExt>::NewValues
     {
@@ -414,10 +446,12 @@ pub mod procedure_values_model {
             if let (Some(recorded_by_installation_namespace_id), Some(recorded_by_installation_id)) = (
                 <Self as diesel_builders::MayGetColumn<
                     procedure_values::recorded_by_installation_namespace_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     procedure_values::recorded_by_installation_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
             ) && (*recorded_by_installation_namespace_id).is_none()
                 != (*recorded_by_installation_id).is_none()
             {
@@ -433,10 +467,12 @@ pub mod procedure_values_model {
             if let (Some(recorded_by_id), Some(recorded_by_installation_id)) = (
                 <Self as diesel_builders::MayGetColumn<
                     procedure_values::recorded_by_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     procedure_values::recorded_by_installation_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
             ) && (*recorded_by_id).is_some() == (*recorded_by_installation_id).is_some()
             {
                 return Err(
