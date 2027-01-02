@@ -22,15 +22,6 @@
 ))]
 #[table_model(error = ::validation_errors::ValidationError)]
 #[diesel(primary_key(namespace_id, id))]
-#[table_model(
-    foreign_key(
-        (namespace_id, id),
-        (
-            ::aps_physical_asset_models::physical_asset_models::namespace_id,
-            ::aps_physical_asset_models::physical_asset_models::id
-        )
-    )
-)]
 #[table_model(default(
     aps_resources::resources::kind,
     ::aps_authz_resource_kind::ResourceKind::Ownable
@@ -58,6 +49,7 @@ pub struct CoolantModel {
     /// Chemical symbol of the coolant, such as `N₂` or `Ar`, absent for a
     /// coolant without one such as dry ice. A child model is another substance
     /// and does not inherit it.
+    #[table_model(database_default)]
     symbol: Option<String>,
     /// Archive state inherited from this resource.
     #[same_as(aps_physical_asset_models::physical_asset_models::archived)]

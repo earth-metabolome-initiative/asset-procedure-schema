@@ -22,12 +22,6 @@ pub mod brands_model {
     #[table_model(error = ::validation_errors::ValidationError)]
     #[diesel(belongs_to(aps_table_names::TableName, foreign_key = table_name_id))]
     #[diesel(primary_key(namespace_id, id))]
-    #[table_model(
-        foreign_key(
-            (namespace_id, id),
-            (::aps_resources::resources::namespace_id, ::aps_resources::resources::id)
-        )
-    )]
     #[table_model(foreign_key((table_name_id), (::aps_table_names::table_names::id)))]
     #[table_model(default(
         aps_resources::resources::kind,
@@ -534,6 +528,7 @@ pub mod table_names_model {
         /// model table or the procedure table of a procedure template table.
         /// NULL for every other table. The slice creating the instance table
         /// seeds it.
+        #[table_model(database_default)]
         #[diesel(sql_type = ::aps_public_table_kind::sql_types::TableKind)]
         instance_table_name_id: Option<::aps_public_table_kind::TableKind>,
     }

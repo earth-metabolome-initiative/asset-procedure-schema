@@ -181,14 +181,17 @@ pub mod procedure_bound_values_model {
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         source_variable_id: ::rosetta_uuid::Uuid,
         /// connetto user who bound the value.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         bound_by_id: Option<::rosetta_uuid::Uuid>,
         /// Namespace of `bound_by_installation_id`.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         bound_by_installation_namespace_id: Option<::rosetta_uuid::Uuid>,
         /// connetto app installation that bound the value.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         bound_by_installation_id: Option<::rosetta_uuid::Uuid>,
@@ -260,10 +263,12 @@ pub mod procedure_bound_values_model {
             if let (Some(bound_by_installation_namespace_id), Some(bound_by_installation_id)) = (
                 <Self as diesel_builders::MayGetColumn<
                     procedure_bound_values::bound_by_installation_namespace_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     procedure_bound_values::bound_by_installation_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
             ) && (*bound_by_installation_namespace_id).is_none()
                 != (*bound_by_installation_id).is_none()
             {
@@ -569,12 +574,6 @@ pub mod procedures_model {
     #[diesel(primary_key(namespace_id, id))]
     #[table_model(
         foreign_key(
-            (namespace_id, id),
-            (::aps_resources::resources::namespace_id, ::aps_resources::resources::id)
-        )
-    )]
-    #[table_model(
-        foreign_key(
             (
                 organization_namespace_id,
                 organization_id,
@@ -795,26 +794,32 @@ pub mod procedures_model {
         #[infallible]
         status_id: String,
         /// Namespace of `parent_procedure_id`.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         parent_procedure_namespace_id: Option<::rosetta_uuid::Uuid>,
         /// Procedure whose step this procedure executes.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         parent_procedure_id: Option<::rosetta_uuid::Uuid>,
         /// Namespace of `parent_template_id`.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         parent_template_namespace_id: Option<::rosetta_uuid::Uuid>,
         /// Template of the parent procedure.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         parent_template_id: Option<::rosetta_uuid::Uuid>,
         /// Namespace of `step_id`.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         step_namespace_id: Option<::rosetta_uuid::Uuid>,
         /// The step of the parent template this procedure executes.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         step_id: Option<::rosetta_uuid::Uuid>,
@@ -832,20 +837,24 @@ pub mod procedures_model {
         #[table_model(database_default)]
         iteration: i64,
         /// Namespace of `for_each_value_id`.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         for_each_value_namespace_id: Option<::rosetta_uuid::Uuid>,
         /// Collection value of the parent run holding the sample this run
         /// performs its step on.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         for_each_value_id: Option<::rosetta_uuid::Uuid>,
         /// Namespace of `for_each_asset_id`.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         for_each_asset_namespace_id: Option<::rosetta_uuid::Uuid>,
         /// Sample this run performs its step on, an asset of
         /// `for_each_value_id`.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         for_each_asset_id: Option<::rosetta_uuid::Uuid>,
@@ -860,6 +869,7 @@ pub mod procedures_model {
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         for_each_value_owner_id: Option<::rosetta_uuid::Uuid>,
         /// When the procedure is planned to happen.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_utc::diesel_impls::TimestampUTC)]
         planned_for: Option<::rosetta_utc::TimestampUTC>,
@@ -867,25 +877,31 @@ pub mod procedures_model {
         /// it, which uploads the change later when offline. A time entered by
         /// hand may lie earlier, and none lies beyond the clock tolerance
         /// ahead.
+        #[table_model(database_default)]
         #[diesel(sql_type = ::rosetta_utc::diesel_impls::TimestampUTC)]
         started_at: Option<::rosetta_utc::TimestampUTC>,
         /// When the procedure completed, was aborted or was skipped, by the
         /// same device clock and under the same bound as `started_at`.
+        #[table_model(database_default)]
         #[diesel(sql_type = ::rosetta_utc::diesel_impls::TimestampUTC)]
         ended_at: Option<::rosetta_utc::TimestampUTC>,
         /// connetto user who performed the procedure.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         performed_by_id: Option<::rosetta_uuid::Uuid>,
         /// Namespace of `performed_by_installation_id`.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         performed_by_installation_namespace_id: Option<::rosetta_uuid::Uuid>,
         /// connetto app installation that performed the procedure.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         performed_by_installation_id: Option<::rosetta_uuid::Uuid>,
         /// Free-text note, editable in every status.
+        #[table_model(database_default)]
         note: Option<String>,
         /// Archive state inherited from this resource.
         #[same_as(aps_resources::resources::archived)]
@@ -1079,10 +1095,12 @@ pub mod procedures_model {
                 (
                     <Self as diesel_builders::MayGetColumn<
                         procedures::performed_by_installation_namespace_id,
-                    >>::may_get_column_ref(self),
+                    >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                     <Self as diesel_builders::MayGetColumn<
                         procedures::performed_by_installation_id,
-                    >>::may_get_column_ref(self),
+                    >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 )
                 && (*performed_by_installation_namespace_id).is_none()
                     != (*performed_by_installation_id).is_none()
@@ -1099,10 +1117,12 @@ pub mod procedures_model {
             if let (Some(performed_by_id), Some(performed_by_installation_id)) = (
                 <Self as diesel_builders::MayGetColumn<
                     procedures::performed_by_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     procedures::performed_by_installation_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
             )
                 && !((*performed_by_id).is_none()
                     || (*performed_by_installation_id).is_none())
@@ -1132,10 +1152,12 @@ pub mod procedures_model {
                 >>::may_get_column_ref(self),
                 <Self as diesel_builders::MayGetColumn<
                     procedures::parent_procedure_namespace_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     procedures::parent_procedure_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
             )
                 && (match (
                     (*parent_procedure_namespace_id)
@@ -1166,10 +1188,12 @@ pub mod procedures_model {
             if let (Some(parent_procedure_id), Some(step_id)) = (
                 <Self as diesel_builders::MayGetColumn<
                     procedures::parent_procedure_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     procedures::step_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
             ) && (*parent_procedure_id).is_none() != (*step_id).is_none()
             {
                 return Err(
@@ -1186,10 +1210,12 @@ pub mod procedures_model {
             if let (Some(parent_procedure_id), Some(parent_template_id)) = (
                 <Self as diesel_builders::MayGetColumn<
                     procedures::parent_procedure_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     procedures::parent_template_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
             ) && (*parent_procedure_id).is_none() != (*parent_template_id).is_none()
             {
                 return Err(
@@ -1206,7 +1232,8 @@ pub mod procedures_model {
             if let (Some(step_id), Some(iteration)) = (
                 <Self as diesel_builders::MayGetColumn<procedures::step_id>>::may_get_column_ref(
                     self,
-                ),
+                )
+                .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<procedures::iteration>>::may_get_column_ref(
                     self,
                 ),
@@ -1219,95 +1246,116 @@ pub mod procedures_model {
                 ));
             }
             if let (Some(status_id), Some(started_at), Some(ended_at)) = (
-                <Self as diesel_builders::MayGetColumn<procedures::status_id>>::may_get_column_ref(
-                    self,
-                ),
-                <Self as diesel_builders::MayGetColumn<procedures::started_at>>::may_get_column_ref(
-                    self,
-                ),
-                <Self as diesel_builders::MayGetColumn<procedures::ended_at>>::may_get_column_ref(
-                    self,
-                ),
-            ) && !((status_id.as_str() != "planned")
-                || ((*started_at).is_none() && (*ended_at).is_none()))
+                <Self as diesel_builders::MayGetColumn<
+                    procedures::status_id,
+                >>::may_get_column_ref(self),
+                <Self as diesel_builders::MayGetColumn<
+                    procedures::started_at,
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
+                <Self as diesel_builders::MayGetColumn<
+                    procedures::ended_at,
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
+            )
+                && !((status_id.as_str() != "planned")
+                    || ((*started_at).is_none() && (*ended_at).is_none()))
             {
-                return Err(::validation_errors::ValidationError::check_violated(
-                    <crate::procedures::table as ::diesel_builders::TableExt>::TABLE_NAME,
-                    &[
-                        crate::procedures::status_id::NAME,
-                        crate::procedures::started_at::NAME,
-                        crate::procedures::ended_at::NAME,
-                    ],
-                    "(status_id <> 'planned'::TEXT) OR ((started_at IS NULL) AND (ended_at IS NULL))",
-                ));
+                return Err(
+                    ::validation_errors::ValidationError::check_violated(
+                        <crate::procedures::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                        &[
+                            crate::procedures::status_id::NAME,
+                            crate::procedures::started_at::NAME,
+                            crate::procedures::ended_at::NAME,
+                        ],
+                        "(status_id <> 'planned'::TEXT) OR ((started_at IS NULL) AND (ended_at IS NULL))",
+                    ),
+                );
             }
             if let (Some(status_id), Some(started_at), Some(ended_at)) = (
-                <Self as diesel_builders::MayGetColumn<procedures::status_id>>::may_get_column_ref(
-                    self,
-                ),
-                <Self as diesel_builders::MayGetColumn<procedures::started_at>>::may_get_column_ref(
-                    self,
-                ),
-                <Self as diesel_builders::MayGetColumn<procedures::ended_at>>::may_get_column_ref(
-                    self,
-                ),
-            ) && !((status_id.as_str() != "in_progress")
-                || ((*started_at).is_some() && (*ended_at).is_none()))
+                <Self as diesel_builders::MayGetColumn<
+                    procedures::status_id,
+                >>::may_get_column_ref(self),
+                <Self as diesel_builders::MayGetColumn<
+                    procedures::started_at,
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
+                <Self as diesel_builders::MayGetColumn<
+                    procedures::ended_at,
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
+            )
+                && !((status_id.as_str() != "in_progress")
+                    || ((*started_at).is_some() && (*ended_at).is_none()))
             {
-                return Err(::validation_errors::ValidationError::check_violated(
-                    <crate::procedures::table as ::diesel_builders::TableExt>::TABLE_NAME,
-                    &[
-                        crate::procedures::status_id::NAME,
-                        crate::procedures::started_at::NAME,
-                        crate::procedures::ended_at::NAME,
-                    ],
-                    "(status_id <> 'in_progress'::TEXT) OR ((started_at IS NOT NULL) AND (ended_at IS NULL))",
-                ));
+                return Err(
+                    ::validation_errors::ValidationError::check_violated(
+                        <crate::procedures::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                        &[
+                            crate::procedures::status_id::NAME,
+                            crate::procedures::started_at::NAME,
+                            crate::procedures::ended_at::NAME,
+                        ],
+                        "(status_id <> 'in_progress'::TEXT) OR ((started_at IS NOT NULL) AND (ended_at IS NULL))",
+                    ),
+                );
             }
             if let (Some(status_id), Some(started_at), Some(ended_at)) = (
-                <Self as diesel_builders::MayGetColumn<procedures::status_id>>::may_get_column_ref(
-                    self,
-                ),
-                <Self as diesel_builders::MayGetColumn<procedures::started_at>>::may_get_column_ref(
-                    self,
-                ),
-                <Self as diesel_builders::MayGetColumn<procedures::ended_at>>::may_get_column_ref(
-                    self,
-                ),
-            ) && !((status_id.as_str() != "completed")
-                || ((*started_at).is_some() && (*ended_at).is_some()))
+                <Self as diesel_builders::MayGetColumn<
+                    procedures::status_id,
+                >>::may_get_column_ref(self),
+                <Self as diesel_builders::MayGetColumn<
+                    procedures::started_at,
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
+                <Self as diesel_builders::MayGetColumn<
+                    procedures::ended_at,
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
+            )
+                && !((status_id.as_str() != "completed")
+                    || ((*started_at).is_some() && (*ended_at).is_some()))
             {
-                return Err(::validation_errors::ValidationError::check_violated(
-                    <crate::procedures::table as ::diesel_builders::TableExt>::TABLE_NAME,
-                    &[
-                        crate::procedures::status_id::NAME,
-                        crate::procedures::started_at::NAME,
-                        crate::procedures::ended_at::NAME,
-                    ],
-                    "(status_id <> 'completed'::TEXT) OR ((started_at IS NOT NULL) AND (ended_at IS NOT NULL))",
-                ));
+                return Err(
+                    ::validation_errors::ValidationError::check_violated(
+                        <crate::procedures::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                        &[
+                            crate::procedures::status_id::NAME,
+                            crate::procedures::started_at::NAME,
+                            crate::procedures::ended_at::NAME,
+                        ],
+                        "(status_id <> 'completed'::TEXT) OR ((started_at IS NOT NULL) AND (ended_at IS NOT NULL))",
+                    ),
+                );
             }
             if let (Some(status_id), Some(started_at), Some(ended_at), Some(note)) = (
-                <Self as diesel_builders::MayGetColumn<procedures::status_id>>::may_get_column_ref(
-                    self,
-                ),
-                <Self as diesel_builders::MayGetColumn<procedures::started_at>>::may_get_column_ref(
-                    self,
-                ),
-                <Self as diesel_builders::MayGetColumn<procedures::ended_at>>::may_get_column_ref(
-                    self,
-                ),
-                <Self as diesel_builders::MayGetColumn<procedures::note>>::may_get_column_ref(self),
-            ) && (match (
-                Some(status_id.as_str() != "failed"),
-                match (
-                    Some(
-                        ((*started_at).is_some() && (*ended_at).is_some())
-                            && note.as_deref().is_some(),
-                    ),
-                    {
-                        static PATTERN: ::std::sync::LazyLock<::regex::Regex> =
-                            ::std::sync::LazyLock::new(|| {
+                <Self as diesel_builders::MayGetColumn<
+                    procedures::status_id,
+                >>::may_get_column_ref(self),
+                <Self as diesel_builders::MayGetColumn<
+                    procedures::started_at,
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
+                <Self as diesel_builders::MayGetColumn<
+                    procedures::ended_at,
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
+                <Self as diesel_builders::MayGetColumn<
+                    procedures::note,
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
+            )
+                && (match (
+                    Some(status_id.as_str() != "failed"),
+                    match (
+                        Some(
+                            (*started_at).is_some() && (*ended_at).is_some()
+                                && note.as_deref().is_some(),
+                        ),
+                        {
+                            static PATTERN: ::std::sync::LazyLock<::regex::Regex> = ::std::sync::LazyLock::new(||
+                            {
                                 ::regex::Regex::new(
                                         "[\0-\u{8}\u{e}-\u{1f}!-\u{84}\u{86}-\u{9f}¡-ᙿᚁ-\u{1fff}\u{200b}-‧\u{202a}-\u{202e}‰-⁞\u{2060}-⿿、-\u{10ffff}]",
                                     )
@@ -1315,29 +1363,31 @@ pub mod procedures_model {
                                         "synql compiled the pattern when generating this crate",
                                     )
                             });
-                        note.as_deref().map(|text| PATTERN.is_match(text))
+                            note.as_deref().map(|text| PATTERN.is_match(text))
+                        },
+                    ) {
+                        (Some(false), _) | (_, Some(false)) => Some(false),
+                        (Some(_), Some(_)) => Some(!false),
+                        _ => None,
                     },
                 ) {
-                    (Some(false), _) | (_, Some(false)) => Some(false),
-                    (Some(_), Some(_)) => Some(!false),
+                    (Some(true), _) | (_, Some(true)) => Some(true),
+                    (Some(_), Some(_)) => Some(!true),
                     _ => None,
-                },
-            ) {
-                (Some(true), _) | (_, Some(true)) => Some(true),
-                (Some(_), Some(_)) => Some(!true),
-                _ => None,
-            }) == Some(false)
+                }) == Some(false)
             {
-                return Err(::validation_errors::ValidationError::check_violated(
-                    <crate::procedures::table as ::diesel_builders::TableExt>::TABLE_NAME,
-                    &[
-                        crate::procedures::status_id::NAME,
-                        crate::procedures::started_at::NAME,
-                        crate::procedures::ended_at::NAME,
-                        crate::procedures::note::NAME,
-                    ],
-                    "(status_id <> 'failed'::TEXT) OR ((started_at IS NOT NULL) AND (ended_at IS NOT NULL) AND (note IS NOT NULL) AND (note ~ '[^[:space:]]'::TEXT))",
-                ));
+                return Err(
+                    ::validation_errors::ValidationError::check_violated(
+                        <crate::procedures::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                        &[
+                            crate::procedures::status_id::NAME,
+                            crate::procedures::started_at::NAME,
+                            crate::procedures::ended_at::NAME,
+                            crate::procedures::note::NAME,
+                        ],
+                        "(status_id <> 'failed'::TEXT) OR ((started_at IS NOT NULL) AND (ended_at IS NOT NULL) AND (note IS NOT NULL) AND (note ~ '[^[:space:]]'::TEXT))",
+                    ),
+                );
             }
             if let (Some(status_id), Some(ended_at)) = (
                 <Self as diesel_builders::MayGetColumn<procedures::status_id>>::may_get_column_ref(
@@ -1345,7 +1395,8 @@ pub mod procedures_model {
                 ),
                 <Self as diesel_builders::MayGetColumn<procedures::ended_at>>::may_get_column_ref(
                     self,
-                ),
+                )
+                .or(Some(&None)),
             ) && !((status_id.as_str() != "aborted") || (*ended_at).is_some())
             {
                 return Err(::validation_errors::ValidationError::check_violated(
@@ -1355,31 +1406,38 @@ pub mod procedures_model {
                 ));
             }
             if let (Some(status_id), Some(step_id), Some(started_at), Some(ended_at)) = (
-                <Self as diesel_builders::MayGetColumn<procedures::status_id>>::may_get_column_ref(
-                    self,
-                ),
-                <Self as diesel_builders::MayGetColumn<procedures::step_id>>::may_get_column_ref(
-                    self,
-                ),
-                <Self as diesel_builders::MayGetColumn<procedures::started_at>>::may_get_column_ref(
-                    self,
-                ),
-                <Self as diesel_builders::MayGetColumn<procedures::ended_at>>::may_get_column_ref(
-                    self,
-                ),
-            ) && !((status_id.as_str() != "skipped")
-                || (((*step_id).is_some() && (*started_at).is_none()) && (*ended_at).is_some()))
+                <Self as diesel_builders::MayGetColumn<
+                    procedures::status_id,
+                >>::may_get_column_ref(self),
+                <Self as diesel_builders::MayGetColumn<
+                    procedures::step_id,
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
+                <Self as diesel_builders::MayGetColumn<
+                    procedures::started_at,
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
+                <Self as diesel_builders::MayGetColumn<
+                    procedures::ended_at,
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
+            )
+                && !((status_id.as_str() != "skipped")
+                    || ((*step_id).is_some() && (*started_at).is_none()
+                        && (*ended_at).is_some()))
             {
-                return Err(::validation_errors::ValidationError::check_violated(
-                    <crate::procedures::table as ::diesel_builders::TableExt>::TABLE_NAME,
-                    &[
-                        crate::procedures::status_id::NAME,
-                        crate::procedures::step_id::NAME,
-                        crate::procedures::started_at::NAME,
-                        crate::procedures::ended_at::NAME,
-                    ],
-                    "(status_id <> 'skipped'::TEXT) OR ((step_id IS NOT NULL) AND (started_at IS NULL) AND (ended_at IS NOT NULL))",
-                ));
+                return Err(
+                    ::validation_errors::ValidationError::check_violated(
+                        <crate::procedures::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                        &[
+                            crate::procedures::status_id::NAME,
+                            crate::procedures::step_id::NAME,
+                            crate::procedures::started_at::NAME,
+                            crate::procedures::ended_at::NAME,
+                        ],
+                        "(status_id <> 'skipped'::TEXT) OR ((step_id IS NOT NULL) AND (started_at IS NULL) AND (ended_at IS NOT NULL))",
+                    ),
+                );
             }
             if let (
                 Some(namespace_id),
@@ -1396,7 +1454,8 @@ pub mod procedures_model {
                 >>::may_get_column_ref(self),
                 <Self as diesel_builders::MayGetColumn<
                     procedures::parent_procedure_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     procedures::root_procedure_namespace_id,
                 >>::may_get_column_ref(self),
@@ -1423,20 +1482,30 @@ pub mod procedures_model {
                 );
             }
             if let (Some(started_at), Some(ended_at)) = (
-                <Self as diesel_builders::MayGetColumn<procedures::started_at>>::may_get_column_ref(
-                    self,
-                ),
-                <Self as diesel_builders::MayGetColumn<procedures::ended_at>>::may_get_column_ref(
-                    self,
-                ),
-            ) && ended_at.as_ref().is_some_and(|ended_at| {
-                started_at.as_ref().is_some_and(|started_at| ended_at < started_at)
-            }) {
-                return Err(::validation_errors::ValidationError::greater_than(
-                    <crate::procedures::table as ::diesel_builders::TableExt>::TABLE_NAME,
-                    crate::procedures::ended_at::NAME,
-                    crate::procedures::started_at::NAME,
-                ));
+                <Self as diesel_builders::MayGetColumn<
+                    procedures::started_at,
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
+                <Self as diesel_builders::MayGetColumn<
+                    procedures::ended_at,
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
+            )
+                && ended_at
+                    .as_ref()
+                    .is_some_and(|ended_at| {
+                        started_at
+                            .as_ref()
+                            .is_some_and(|started_at| ended_at < started_at)
+                    })
+            {
+                return Err(
+                    ::validation_errors::ValidationError::greater_than(
+                        <crate::procedures::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                        crate::procedures::ended_at::NAME,
+                        crate::procedures::started_at::NAME,
+                    ),
+                );
             }
             if let (
                 Some(status_id),
@@ -1448,13 +1517,15 @@ pub mod procedures_model {
                 >>::may_get_column_ref(self),
                 <Self as diesel_builders::MayGetColumn<
                     procedures::performed_by_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     procedures::performed_by_installation_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
             )
-                && !((((status_id.as_str() != "in_progress")
-                    && (status_id.as_str() != "completed"))
+                && !(((status_id.as_str() != "in_progress")
+                    && (status_id.as_str() != "completed")
                     && (status_id.as_str() != "failed"))
                     || ((*performed_by_id).is_some()
                         != (*performed_by_installation_id).is_some()))
@@ -1474,10 +1545,12 @@ pub mod procedures_model {
             if let (Some(parent_procedure_namespace_id), Some(parent_procedure_id)) = (
                 <Self as diesel_builders::MayGetColumn<
                     procedures::parent_procedure_namespace_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     procedures::parent_procedure_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
             )
                 && (*parent_procedure_namespace_id).is_none()
                     != (*parent_procedure_id).is_none()
@@ -1496,10 +1569,12 @@ pub mod procedures_model {
             if let (Some(parent_template_namespace_id), Some(parent_template_id)) = (
                 <Self as diesel_builders::MayGetColumn<
                     procedures::parent_template_namespace_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     procedures::parent_template_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
             )
                 && (*parent_template_namespace_id).is_none()
                     != (*parent_template_id).is_none()
@@ -1518,10 +1593,12 @@ pub mod procedures_model {
             if let (Some(step_namespace_id), Some(step_id)) = (
                 <Self as diesel_builders::MayGetColumn<
                     procedures::step_namespace_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     procedures::step_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
             ) && (*step_namespace_id).is_none() != (*step_id).is_none()
             {
                 return Err(

@@ -114,11 +114,13 @@ pub mod asset_model_ancestors_model {
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_id: ::rosetta_uuid::Uuid,
         /// Namespace of `parent_model_id`.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         parent_model_namespace_id: Option<::rosetta_uuid::Uuid>,
         /// Parent of the descendant, through which the ancestor is reached.
         /// Null on the reflexive row.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         parent_model_id: Option<::rosetta_uuid::Uuid>,
@@ -141,10 +143,12 @@ pub mod asset_model_ancestors_model {
                 (
                     <Self as diesel_builders::MayGetColumn<
                         asset_model_ancestors::parent_model_namespace_id,
-                    >>::may_get_column_ref(self),
+                    >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                     <Self as diesel_builders::MayGetColumn<
                         asset_model_ancestors::parent_model_id,
-                    >>::may_get_column_ref(self),
+                    >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 )
                 && (*parent_model_namespace_id).is_none() != (*parent_model_id).is_none()
             {
@@ -181,7 +185,8 @@ pub mod asset_model_ancestors_model {
                     >>::may_get_column_ref(self),
                     <Self as diesel_builders::MayGetColumn<
                         asset_model_ancestors::parent_model_id,
-                    >>::may_get_column_ref(self),
+                    >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 )
                 && (*parent_model_id).is_none()
                     != ((*descendant_model_namespace_id == *ancestor_model_namespace_id)
@@ -1161,18 +1166,22 @@ pub mod procedure_template_call_bindings_model {
         #[table_model(generated)]
         binds_element: bool,
         /// Namespace of `batch_asset_model_id`.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         batch_asset_model_namespace_id: Option<::rosetta_uuid::Uuid>,
         /// Model of the collection an element binding iterates.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         batch_asset_model_id: Option<::rosetta_uuid::Uuid>,
         /// Namespace of `batch_asset_model_organization_id`.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         batch_asset_model_organization_namespace_id: Option<::rosetta_uuid::Uuid>,
         /// connetto organization owning `batch_asset_model_id`.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         batch_asset_model_organization_id: Option<::rosetta_uuid::Uuid>,
@@ -1191,14 +1200,17 @@ pub mod procedure_template_call_bindings_model {
         #[infallible]
         child_has_role: bool,
         /// Namespace of `child_asset_model_id`.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         child_asset_model_namespace_id: Option<::rosetta_uuid::Uuid>,
         /// Asset model copied from the callee declaration.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         child_asset_model_id: Option<::rosetta_uuid::Uuid>,
         /// Role copied from the callee declaration.
+        #[table_model(database_default)]
         #[infallible]
         child_role_id: Option<String>,
         /// Direction of `child_variable_id`, copied from it.
@@ -1206,6 +1218,7 @@ pub mod procedure_template_call_bindings_model {
         child_direction_id: String,
         /// Name of `child_variable_id` when it is an output that may end
         /// without a value, copied from the callee.
+        #[table_model(database_default)]
         child_empty_output_name: Option<String>,
         /// Namespace of `parent_variable_id`.
         #[infallible]
@@ -1270,10 +1283,12 @@ pub mod procedure_template_call_bindings_model {
                 >>::may_get_column_ref(self),
                 <Self as diesel_builders::MayGetColumn<
                     procedure_template_call_bindings::child_asset_model_namespace_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     procedure_template_call_bindings::child_asset_model_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
             ) {
                 if *child_has_asset_model != (*child_asset_model_namespace_id).is_some() {
                     return Err(
@@ -1306,7 +1321,8 @@ pub mod procedure_template_call_bindings_model {
                 >>::may_get_column_ref(self),
                 <Self as diesel_builders::MayGetColumn<
                     procedure_template_call_bindings::child_role_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
             ) && *child_has_role != child_role_id.as_deref().is_some()
             {
                 return Err(
@@ -1748,6 +1764,7 @@ pub mod procedure_template_slot_bindings_model {
         child_minimum_count: i32,
         /// Most assets the child slot binds, copied from it. NULL leaves the
         /// number unbounded.
+        #[table_model(database_default)]
         child_maximum_count: Option<i32>,
         /// Whether `child_maximum_count` bounds the number of assets.
         #[table_model(generated)]
@@ -2151,10 +2168,12 @@ pub mod procedure_template_step_alternatives_model {
         /// Order in which the alternatives' rules are tried.
         position: i32,
         /// Namespace of `rule_id`.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         rule_namespace_id: Option<::rosetta_uuid::Uuid>,
         /// Rule choosing this alternative when it holds.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         rule_id: Option<::rosetta_uuid::Uuid>,
@@ -2226,10 +2245,12 @@ pub mod procedure_template_step_alternatives_model {
             if let (Some(rule_namespace_id), Some(rule_id)) = (
                 <Self as diesel_builders::MayGetColumn<
                     procedure_template_step_alternatives::rule_namespace_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     procedure_template_step_alternatives::rule_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
             ) && (*rule_namespace_id).is_none() != (*rule_id).is_none()
             {
                 return Err(
@@ -2552,6 +2573,7 @@ pub mod procedure_template_variables_model {
         /// Name of the variable, which the rules of the template read.
         name: String,
         /// What the variable holds.
+        #[table_model(database_default)]
         description: Option<String>,
         /// Whether the variable is an input, an output or local.
         #[infallible]
@@ -2561,11 +2583,13 @@ pub mod procedure_template_variables_model {
         #[infallible]
         fillable_after_close: bool,
         /// Namespace of `previous_of_variable_id`.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         previous_of_variable_namespace_id: Option<::rosetta_uuid::Uuid>,
         /// Variable of the template whose value on the pass before this
         /// variable holds on each pass of a repeated step.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         previous_of_variable_id: Option<::rosetta_uuid::Uuid>,
@@ -2649,10 +2673,12 @@ pub mod procedure_template_variables_model {
             if let (Some(previous_of_variable_namespace_id), Some(previous_of_variable_id)) = (
                 <Self as diesel_builders::MayGetColumn<
                     procedure_template_variables::previous_of_variable_namespace_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     procedure_template_variables::previous_of_variable_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
             ) && (*previous_of_variable_namespace_id).is_none()
                 != (*previous_of_variable_id).is_none()
             {

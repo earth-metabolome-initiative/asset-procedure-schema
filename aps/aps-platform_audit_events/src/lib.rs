@@ -25,14 +25,17 @@ pub struct PlatformAuditEvent {
     #[diesel(sql_type = ::rosetta_utc::diesel_impls::TimestampUTC)]
     at: ::rosetta_utc::TimestampUTC,
     /// User identity associated with the platform change, when present.
+    #[table_model(database_default)]
     #[infallible]
     #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
     actor_id: Option<::rosetta_uuid::Uuid>,
     /// Namespace of the installation acting on the platform, when present.
+    #[table_model(database_default)]
     #[infallible]
     #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
     installation_namespace_id: Option<::rosetta_uuid::Uuid>,
     /// Identifier of the installation acting on the platform, when present.
+    #[table_model(database_default)]
     #[infallible]
     #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
     installation_id: Option<::rosetta_uuid::Uuid>,
@@ -43,10 +46,12 @@ pub struct PlatformAuditEvent {
     #[diesel(sql_type = ::aps_authz_audit_operation::sql_types::AuditOperation)]
     operation: ::aps_authz_audit_operation::AuditOperation,
     /// Platform row contents before the change, absent for an `INSERT`.
+    #[table_model(database_default)]
     #[infallible]
     #[diesel(sql_type = ::diesel::sql_types::Jsonb)]
     old_row: Option<::serde_json::Value>,
     /// Platform row contents after the change, absent for a `DELETE`.
+    #[table_model(database_default)]
     #[infallible]
     #[diesel(sql_type = ::diesel::sql_types::Jsonb)]
     new_row: Option<::serde_json::Value>,
@@ -83,10 +88,12 @@ impl ::diesel_builders::ValidateRecord<platform_audit_events::table>
         if let (Some(installation_namespace_id), Some(installation_id)) = (
             <Self as diesel_builders::MayGetColumn<
                 platform_audit_events::installation_namespace_id,
-            >>::may_get_column_ref(self),
+            >>::may_get_column_ref(self)
+                .or(Some(&None)),
             <Self as diesel_builders::MayGetColumn<
                 platform_audit_events::installation_id,
-            >>::may_get_column_ref(self),
+            >>::may_get_column_ref(self)
+                .or(Some(&None)),
         ) && (*installation_namespace_id).is_none() != (*installation_id).is_none()
         {
             return Err(
@@ -106,10 +113,12 @@ impl ::diesel_builders::ValidateRecord<platform_audit_events::table>
             >>::may_get_column_ref(self),
             <Self as diesel_builders::MayGetColumn<
                 platform_audit_events::old_row,
-            >>::may_get_column_ref(self),
+            >>::may_get_column_ref(self)
+                .or(Some(&None)),
             <Self as diesel_builders::MayGetColumn<
                 platform_audit_events::new_row,
-            >>::may_get_column_ref(self),
+            >>::may_get_column_ref(self)
+                .or(Some(&None)),
         ) {
             if (*operation == ::aps_authz_audit_operation::AuditOperation::Insert)
                 != old_row.as_ref().is_none()

@@ -23,15 +23,6 @@ pub mod aliquoting_procedure_templates_model {
     #[diesel(primary_key(namespace_id, id))]
     #[table_model(
         foreign_key(
-            (namespace_id, id),
-            (
-                ::aps_procedure_templates::procedure_templates::namespace_id,
-                ::aps_procedure_templates::procedure_templates::id
-            )
-        )
-    )]
-    #[table_model(
-        foreign_key(
             (
                 source_sample_slot_namespace_id,
                 source_sample_slot_id,
@@ -917,15 +908,6 @@ pub mod aliquoting_procedures_model {
     #[diesel(primary_key(namespace_id, id))]
     #[table_model(
         foreign_key(
-            (namespace_id, id),
-            (
-                ::aps_procedure_statuses::procedures::namespace_id,
-                ::aps_procedure_statuses::procedures::id
-            )
-        )
-    )]
-    #[table_model(
-        foreign_key(
             (
                 aliquoting_procedure_template_namespace_id,
                 aliquoting_procedure_template_id,
@@ -1007,6 +989,7 @@ pub mod aliquoting_procedures_model {
         #[infallible]
         status_id: String,
         /// Measured volume l.
+        #[table_model(database_default)]
         volume_l: Option<f64>,
         /// Archive state inherited from this resource.
         #[same_as(aps_procedure_statuses::procedures::archived)]
@@ -1063,7 +1046,8 @@ pub mod aliquoting_procedures_model {
                 >>::may_get_column_ref(self),
                 <Self as diesel_builders::MayGetColumn<
                     aliquoting_procedures::volume_l,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
             ) && !((status_id.as_str() != "completed") || (*volume_l).is_some())
             {
                 return Err(
@@ -1263,15 +1247,6 @@ pub mod pouring_procedure_templates_model {
     #[table_model(error = ::validation_errors::ValidationError)]
     #[table_model(record_error = ::validation_errors::ValidationError)]
     #[diesel(primary_key(namespace_id, id))]
-    #[table_model(
-        foreign_key(
-            (namespace_id, id),
-            (
-                ::aps_procedure_templates::procedure_templates::namespace_id,
-                ::aps_procedure_templates::procedure_templates::id
-            )
-        )
-    )]
     #[table_model(
         foreign_key(
             (
@@ -2161,15 +2136,6 @@ pub mod pouring_procedures_model {
     #[diesel(primary_key(namespace_id, id))]
     #[table_model(
         foreign_key(
-            (namespace_id, id),
-            (
-                ::aps_procedure_statuses::procedures::namespace_id,
-                ::aps_procedure_statuses::procedures::id
-            )
-        )
-    )]
-    #[table_model(
-        foreign_key(
             (
                 pouring_procedure_template_namespace_id,
                 pouring_procedure_template_id,
@@ -2251,6 +2217,7 @@ pub mod pouring_procedures_model {
         #[infallible]
         status_id: String,
         /// Measured volume l.
+        #[table_model(database_default)]
         volume_l: Option<f64>,
         /// Archive state inherited from this resource.
         #[same_as(aps_procedure_statuses::procedures::archived)]
@@ -2302,7 +2269,8 @@ pub mod pouring_procedures_model {
                 >>::may_get_column_ref(self),
                 <Self as diesel_builders::MayGetColumn<
                     pouring_procedures::volume_l,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
             ) && !((status_id.as_str() != "completed") || (*volume_l).is_some())
             {
                 return Err(
@@ -2499,15 +2467,6 @@ pub mod supernatant_procedure_templates_model {
     #[table_model(error = ::validation_errors::ValidationError)]
     #[table_model(record_error = ::validation_errors::ValidationError)]
     #[diesel(primary_key(namespace_id, id))]
-    #[table_model(
-        foreign_key(
-            (namespace_id, id),
-            (
-                ::aps_procedure_templates::procedure_templates::namespace_id,
-                ::aps_procedure_templates::procedure_templates::id
-            )
-        )
-    )]
     #[table_model(
         foreign_key(
             (
@@ -3398,15 +3357,6 @@ pub mod supernatant_procedures_model {
     #[diesel(primary_key(namespace_id, id))]
     #[table_model(
         foreign_key(
-            (namespace_id, id),
-            (
-                ::aps_procedure_statuses::procedures::namespace_id,
-                ::aps_procedure_statuses::procedures::id
-            )
-        )
-    )]
-    #[table_model(
-        foreign_key(
             (
                 supernatant_procedure_template_namespace_id,
                 supernatant_procedure_template_id,
@@ -3488,6 +3438,7 @@ pub mod supernatant_procedures_model {
         #[infallible]
         status_id: String,
         /// Measured volume l.
+        #[table_model(database_default)]
         volume_l: Option<f64>,
         /// Archive state inherited from this resource.
         #[same_as(aps_procedure_statuses::procedures::archived)]
@@ -3544,7 +3495,8 @@ pub mod supernatant_procedures_model {
                 >>::may_get_column_ref(self),
                 <Self as diesel_builders::MayGetColumn<
                     supernatant_procedures::volume_l,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
             ) && !((status_id.as_str() != "completed") || (*volume_l).is_some())
             {
                 return Err(
@@ -3748,15 +3700,6 @@ pub mod volume_measuring_device_models_model {
     ))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[diesel(primary_key(namespace_id, id))]
-    #[table_model(
-        foreign_key(
-            (namespace_id, id),
-            (
-                ::aps_physical_asset_models::physical_asset_models::namespace_id,
-                ::aps_physical_asset_models::physical_asset_models::id
-            )
-        )
-    )]
     #[table_model(default(
         aps_resources::resources::kind,
         ::aps_authz_resource_kind::ResourceKind::Ownable
@@ -4063,15 +4006,6 @@ pub mod volume_measuring_devices_model {
     ))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[diesel(primary_key(namespace_id, id))]
-    #[table_model(
-        foreign_key(
-            (namespace_id, id),
-            (
-                ::aps_physical_assets::physical_assets::namespace_id,
-                ::aps_physical_assets::physical_assets::id
-            )
-        )
-    )]
     #[table_model(
         foreign_key(
             (

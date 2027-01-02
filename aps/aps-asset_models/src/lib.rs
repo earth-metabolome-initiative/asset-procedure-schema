@@ -26,12 +26,6 @@ pub mod asset_models_model {
     #[table_model(record_error = ::validation_errors::ValidationError)]
     #[diesel(belongs_to(aps_table_names::TableName, foreign_key = table_name_id))]
     #[diesel(primary_key(namespace_id, id))]
-    #[table_model(
-        foreign_key(
-            (namespace_id, id),
-            (::aps_resources::resources::namespace_id, ::aps_resources::resources::id)
-        )
-    )]
     #[table_model(foreign_key((table_name_id), (::aps_table_names::table_names::id)))]
     #[table_model(
         foreign_key(
@@ -109,25 +103,31 @@ pub mod asset_models_model {
         /// Name, unique within the project.
         name: String,
         /// Free-text description.
+        #[table_model(database_default)]
         description: Option<String>,
         /// `part-NAME` group showing the model alone in every view of it,
         /// absent when the nearest ancestor setting one names it or the whole
         /// drawings show the model.
+        #[table_model(database_default)]
         drawing_part: Option<String>,
         /// Namespace of `parent_model_id`.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         parent_model_namespace_id: Option<::rosetta_uuid::Uuid>,
         /// More general model this one specialises. Immutable, so the rows of
         /// `asset_model_ancestors` never go stale.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         parent_model_id: Option<::rosetta_uuid::Uuid>,
         /// Namespace of `parent_model_organization_id`.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         parent_model_organization_namespace_id: Option<::rosetta_uuid::Uuid>,
         /// connetto organization owning the row named by `parent_model_id`.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         parent_model_organization_id: Option<::rosetta_uuid::Uuid>,
@@ -318,10 +318,12 @@ pub mod asset_models_model {
             ) = (
                 <Self as diesel_builders::MayGetColumn<
                     asset_models::parent_model_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     asset_models::parent_model_organization_namespace_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
             )
                 && (*parent_model_organization_namespace_id).is_none()
                     != (*parent_model_id).is_none()
@@ -340,10 +342,12 @@ pub mod asset_models_model {
             if let (Some(parent_model_id), Some(parent_model_organization_id)) = (
                 <Self as diesel_builders::MayGetColumn<
                     asset_models::parent_model_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     asset_models::parent_model_organization_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
             )
                 && (*parent_model_organization_id).is_none()
                     != (*parent_model_id).is_none()
@@ -362,10 +366,12 @@ pub mod asset_models_model {
             if let (Some(parent_model_namespace_id), Some(parent_model_id)) = (
                 <Self as diesel_builders::MayGetColumn<
                     asset_models::parent_model_namespace_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     asset_models::parent_model_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
             ) && (*parent_model_namespace_id).is_none() != (*parent_model_id).is_none()
             {
                 return Err(
@@ -393,10 +399,12 @@ pub mod asset_models_model {
                 >>::may_get_column_ref(self),
                 <Self as diesel_builders::MayGetColumn<
                     asset_models::parent_model_namespace_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     asset_models::parent_model_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
             )
                 && (match (
                     (*parent_model_namespace_id)

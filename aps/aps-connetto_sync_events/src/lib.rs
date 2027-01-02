@@ -159,10 +159,10 @@ pub mod connetto_sync_event_writes_model {
             operation: &::aps_public_connetto_sync_operation::ConnettoSyncOperation,
         ) -> Result<(), Self::Error> {
             use diesel::Column;
-            if !(((*operation
+            if !((*operation
                 == ::aps_public_connetto_sync_operation::ConnettoSyncOperation::WriteForked)
                 || (*operation
-                    == ::aps_public_connetto_sync_operation::ConnettoSyncOperation::WriteRedelivered))
+                    == ::aps_public_connetto_sync_operation::ConnettoSyncOperation::WriteRedelivered)
                 || (*operation
                     == ::aps_public_connetto_sync_operation::ConnettoSyncOperation::WriteCouriered))
             {
@@ -278,22 +278,27 @@ pub mod connetto_sync_events_model {
         )]
         operation: ::aps_public_connetto_sync_operation::ConnettoSyncOperation,
         /// Login session that caused the event, if any.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         session_id: Option<::rosetta_uuid::Uuid>,
         /// Account the event concerns.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         user_id: Option<::rosetta_uuid::Uuid>,
         /// Operator who acted on a data request made without a session.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         operator_id: Option<::rosetta_uuid::Uuid>,
         /// Account that couriered a write or carried content.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         courier_user_id: Option<::rosetta_uuid::Uuid>,
         /// Content identifier of 32 bytes.
+        #[table_model(database_default)]
         file_id: Option<Vec<u8>>,
     }
     ::diesel_builders::prelude::unique_index!(
@@ -329,10 +334,12 @@ pub mod connetto_sync_events_model {
                 >>::may_get_column_ref(self),
                 <Self as diesel_builders::MayGetColumn<
                     connetto_sync_events::session_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     connetto_sync_events::courier_user_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
             )
                 && !((*operation
                     != ::aps_public_connetto_sync_operation::ConnettoSyncOperation::WriteCouriered)
@@ -356,13 +363,14 @@ pub mod connetto_sync_events_model {
                 >>::may_get_column_ref(self),
                 <Self as diesel_builders::MayGetColumn<
                     connetto_sync_events::courier_user_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
             )
                 && !((*courier_user_id).is_none()
-                    || ((*operation
+                    || (*operation
                         == ::aps_public_connetto_sync_operation::ConnettoSyncOperation::WriteCouriered)
-                        || (*operation
-                            == ::aps_public_connetto_sync_operation::ConnettoSyncOperation::ContentCarried)))
+                    || (*operation
+                        == ::aps_public_connetto_sync_operation::ConnettoSyncOperation::ContentCarried))
             {
                 return Err(
                     ::validation_errors::ValidationError::check_violated(
@@ -381,13 +389,14 @@ pub mod connetto_sync_events_model {
                 >>::may_get_column_ref(self),
                 <Self as diesel_builders::MayGetColumn<
                     connetto_sync_events::operator_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
             )
                 && !((*operator_id).is_none()
-                    || ((*operation
+                    || (*operation
                         == ::aps_public_connetto_sync_operation::ConnettoSyncOperation::DataDownloaded)
-                        || (*operation
-                            == ::aps_public_connetto_sync_operation::ConnettoSyncOperation::DataErased)))
+                    || (*operation
+                        == ::aps_public_connetto_sync_operation::ConnettoSyncOperation::DataErased))
             {
                 return Err(
                     ::validation_errors::ValidationError::check_violated(
@@ -411,13 +420,16 @@ pub mod connetto_sync_events_model {
                 >>::may_get_column_ref(self),
                 <Self as diesel_builders::MayGetColumn<
                     connetto_sync_events::session_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     connetto_sync_events::user_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     connetto_sync_events::operator_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
             )
                 && !(((*operation
                     != ::aps_public_connetto_sync_operation::ConnettoSyncOperation::DataDownloaded)
@@ -445,7 +457,8 @@ pub mod connetto_sync_events_model {
                 >>::may_get_column_ref(self),
                 <Self as diesel_builders::MayGetColumn<
                     connetto_sync_events::file_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
             )
                 && (*operation
                     == ::aps_public_connetto_sync_operation::ConnettoSyncOperation::ContentCarried)
@@ -468,7 +481,8 @@ pub mod connetto_sync_events_model {
                 >>::may_get_column_ref(self),
                 <Self as diesel_builders::MayGetColumn<
                     connetto_sync_events::session_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
             )
                 && !((*operation
                     != ::aps_public_connetto_sync_operation::ConnettoSyncOperation::ContentCarried)

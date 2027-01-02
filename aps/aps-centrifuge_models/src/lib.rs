@@ -25,15 +25,6 @@ pub mod centrifuge_models_model {
     ))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[diesel(primary_key(namespace_id, id))]
-    #[table_model(
-        foreign_key(
-            (namespace_id, id),
-            (
-                ::aps_physical_asset_models::physical_asset_models::namespace_id,
-                ::aps_physical_asset_models::physical_asset_models::id
-            )
-        )
-    )]
     #[table_model(default(
         aps_resources::resources::kind,
         ::aps_authz_resource_kind::ResourceKind::Ownable
@@ -335,15 +326,6 @@ pub mod centrifuge_procedure_templates_model {
     ))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[diesel(primary_key(namespace_id, id))]
-    #[table_model(
-        foreign_key(
-            (namespace_id, id),
-            (
-                ::aps_procedure_templates::procedure_templates::namespace_id,
-                ::aps_procedure_templates::procedure_templates::id
-            )
-        )
-    )]
     #[table_model(
         foreign_key(
             (
@@ -1031,15 +1013,6 @@ pub mod centrifuge_procedures_model {
     #[diesel(primary_key(namespace_id, id))]
     #[table_model(
         foreign_key(
-            (namespace_id, id),
-            (
-                ::aps_procedure_statuses::procedures::namespace_id,
-                ::aps_procedure_statuses::procedures::id
-            )
-        )
-    )]
-    #[table_model(
-        foreign_key(
             (
                 centrifuge_procedure_template_namespace_id,
                 centrifuge_procedure_template_id,
@@ -1121,8 +1094,10 @@ pub mod centrifuge_procedures_model {
         #[infallible]
         status_id: String,
         /// Measured temperature k.
+        #[table_model(database_default)]
         temperature_k: Option<f64>,
         /// Measured speed rpm.
+        #[table_model(database_default)]
         speed_rpm: Option<f64>,
         /// Archive state inherited from this resource.
         #[same_as(aps_procedure_statuses::procedures::archived)]
@@ -1211,7 +1186,8 @@ pub mod centrifuge_procedures_model {
                 >>::may_get_column_ref(self),
                 <Self as diesel_builders::MayGetColumn<
                     centrifuge_procedures::temperature_k,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
             ) && !((status_id.as_str() != "completed") || (*temperature_k).is_some())
             {
                 return Err(
@@ -1231,7 +1207,8 @@ pub mod centrifuge_procedures_model {
                 >>::may_get_column_ref(self),
                 <Self as diesel_builders::MayGetColumn<
                     centrifuge_procedures::speed_rpm,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
             ) && !((status_id.as_str() != "completed") || (*speed_rpm).is_some())
             {
                 return Err(
@@ -1443,15 +1420,6 @@ pub mod centrifuges_model {
     ))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[diesel(primary_key(namespace_id, id))]
-    #[table_model(
-        foreign_key(
-            (namespace_id, id),
-            (
-                ::aps_physical_assets::physical_assets::namespace_id,
-                ::aps_physical_assets::physical_assets::id
-            )
-        )
-    )]
     #[table_model(
         foreign_key(
             (
@@ -1731,24 +1699,6 @@ pub mod commercial_centrifuge_lots_model {
     ))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[diesel(primary_key(namespace_id, id))]
-    #[table_model(
-        foreign_key(
-            (namespace_id, id),
-            (
-                ::aps_centrifuge_models::centrifuge_models::namespace_id,
-                ::aps_centrifuge_models::centrifuge_models::id
-            )
-        )
-    )]
-    #[table_model(
-        foreign_key(
-            (namespace_id, id),
-            (
-                ::aps_commercial_product_lots::commercial_product_lots::namespace_id,
-                ::aps_commercial_product_lots::commercial_product_lots::id
-            )
-        )
-    )]
     #[table_model(
         foreign_key(
             (
@@ -2210,24 +2160,6 @@ pub mod commercial_centrifuge_models_model {
     ))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[diesel(primary_key(namespace_id, id))]
-    #[table_model(
-        foreign_key(
-            (namespace_id, id),
-            (
-                ::aps_centrifuge_models::centrifuge_models::namespace_id,
-                ::aps_centrifuge_models::centrifuge_models::id
-            )
-        )
-    )]
-    #[table_model(
-        foreign_key(
-            (namespace_id, id),
-            (
-                ::aps_marker_models::commercial_products::namespace_id,
-                ::aps_marker_models::commercial_products::id
-            )
-        )
-    )]
     #[table_model(
         foreign_key(
             (

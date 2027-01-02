@@ -22,15 +22,6 @@ pub mod storage_procedure_templates_model {
     #[diesel(primary_key(namespace_id, id))]
     #[table_model(
         foreign_key(
-            (namespace_id, id),
-            (
-                ::aps_procedure_templates::procedure_templates::namespace_id,
-                ::aps_procedure_templates::procedure_templates::id
-            )
-        )
-    )]
-    #[table_model(
-        foreign_key(
             (
                 stored_into_slot_namespace_id,
                 stored_into_slot_id,
@@ -569,15 +560,6 @@ pub mod storage_procedures_model {
     #[diesel(primary_key(namespace_id, id))]
     #[table_model(
         foreign_key(
-            (namespace_id, id),
-            (
-                ::aps_procedure_statuses::procedures::namespace_id,
-                ::aps_procedure_statuses::procedures::id
-            )
-        )
-    )]
-    #[table_model(
-        foreign_key(
             (
                 storage_procedure_template_namespace_id,
                 storage_procedure_template_id,
@@ -659,6 +641,7 @@ pub mod storage_procedures_model {
         #[infallible]
         status_id: String,
         /// Measured temperature k.
+        #[table_model(database_default)]
         temperature_k: Option<f64>,
         /// Archive state inherited from this resource.
         #[same_as(aps_procedure_statuses::procedures::archived)]
@@ -710,7 +693,8 @@ pub mod storage_procedures_model {
                 >>::may_get_column_ref(self),
                 <Self as diesel_builders::MayGetColumn<
                     storage_procedures::temperature_k,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
             ) && !((status_id.as_str() != "completed") || (*temperature_k).is_some())
             {
                 return Err(

@@ -2,7 +2,7 @@
 SET search_path = public, test_tools;
 BEGIN;
 \ir ../fixture.sql
-SELECT plan(941);
+SELECT plan(1014);
 
 -- A scan model and one scan, whose file the founder attaches before the scan names it.
 SELECT pg_temp.new_model('d1000000-0000-7000-8000-000000000001', 'scan model', NULL, 'digital_asset_models');
@@ -479,6 +479,7 @@ SELECT pg_temp.refused_change($$UPDATE public.values SET resource_id = pg_temp.u
 SELECT pg_temp.refused_change($$UPDATE public.values SET bound_asset_model_id = pg_temp.u('d2', 1) WHERE id = pg_temp.u('a1', 14)$$,
   'a recorded asset value keeps its model');
 SELECT pg_temp.refused_change($$UPDATE procedure_values SET version = 7 WHERE id = pg_temp.u('a1', 1)$$, 'the owner row of a recorded value keeps its version');
+SELECT pg_temp.refused_change($$UPDATE procedure_values SET iteration = 2 WHERE id = pg_temp.u('a1', 1)$$, 'the owner row of a recorded value keeps its pass');
 SELECT is((SELECT role_id FROM public.values WHERE id = pg_temp.u('a1', 14)), 'instrument', 'T106 T107 an unnamed instrument retains its declared role');
 SELECT is((SELECT bound_asset_model_copy_id FROM public.values WHERE id = pg_temp.u('a1', 15)), pg_temp.u('d2', 2),
   'the produced tube names the model chosen by the model input');
@@ -4226,6 +4227,243 @@ SELECT is(pg_temp.minutes_left(9970, 9958), '1:20 2:20 3:20 4:20 5:20', 'T674 an
 SELECT lives_ok($$SELECT pg_temp.record(9973, 9970, 99541, 1, '{"float_value":900}'); SET CONSTRAINTS ALL IMMEDIATE$$, 'T674 records the time after the drying');
 SET CONSTRAINTS ALL DEFERRED;
 SELECT is(pg_temp.minutes_left(9970, 9958), '1:5 2:5 3:5 4:5 5:20', 'T673 and T675 count the end of the load for the tubes it held');
+SAVEPOINT derived_values;
+-- A batch of tubes is weighed in passes, and the protocol derives the mean mass.
+CREATE FUNCTION pg_temp.holds_number(number INTEGER, template INTEGER, variable_name TEXT, direction TEXT, unit TEXT) RETURNS VOID LANGUAGE sql AS $$
+  SELECT pg_temp.variable(number, template, variable_name, direction, jsonb_build_object('value_kind_id', 'number', 'storage_id', 'float', 'unit', unit, 'minimum_float', 0, 'maximum_float', 100, 'nullable', direction <> 'input'))
+$$;
+CREATE FUNCTION pg_temp.correct(number INTEGER, run INTEGER, variable INTEGER, version INTEGER, reading DOUBLE PRECISION, flips BOOLEAN DEFAULT FALSE) RETURNS VOID LANGUAGE plpgsql AS $$
+BEGIN
+  SET LOCAL ROLE authenticated;
+  PERFORM pg_temp.record(number, run, variable, version, jsonb_build_object('float_value', reading), authz.user_id());
+  PERFORM pg_temp.insert_row('procedure_value_corrections', pg_temp.entity(pg_temp.u('ac', number)) || pg_temp.key('procedure', pg_temp.u('cc', run)) || pg_temp.key('variable', pg_temp.u('b1', variable))
+    || jsonb_build_object('namespace_id', authz.caller_namespace(), 'version', version, 'reason', 'The reading was checked against the notebook.', 'flips_decisions', flips));
+  RESET ROLE;
+END
+$$;
+CREATE FUNCTION pg_temp.derives(variable INTEGER, template INTEGER, function_id TEXT, VARIADIC arguments INTEGER[]) RETURNS VOID LANGUAGE sql AS $$
+  SELECT pg_temp.insert_row('procedure_template_derived_variables', pg_temp.key('variable', pg_temp.u('b1', variable)) || pg_temp.key('resource', pg_temp.u('cb', template)) || pg_temp.key('organization', '20000000-0000-7000-8000-000000000001')
+    || jsonb_build_object('catalog_function_id', function_id, 'result_kind_id', 'number'));
+  SELECT pg_temp.insert_row('procedure_template_derived_arguments', pg_temp.entity(gen_random_uuid()) || pg_temp.key('derived_variable', pg_temp.u('b1', variable)) || pg_temp.key('resource', pg_temp.u('cb', template))
+    || pg_temp.key('argument_variable', pg_temp.u('b1', given.argument)) || jsonb_build_object('catalog_function_id', function_id, 'position', given.place))
+    FROM unnest(arguments) WITH ORDINALITY given(argument, place)
+$$;
+CREATE FUNCTION pg_temp.weigh_tube(run INTEGER, tube INTEGER, reading DOUBLE PRECISION, pass BIGINT DEFAULT 1) RETURNS VOID LANGUAGE sql AS $$
+  SELECT pg_temp.sampled_run(run, 12001, 12002, 12001, 12000 + tube, 12001, pass);
+  SELECT pg_temp.record(run, run, 120011, 1, jsonb_build_object('float_value', reading));
+  SELECT pg_temp.complete(run)
+$$;
+CREATE FUNCTION pg_temp.settle_tube(number INTEGER, tube INTEGER, pass BIGINT, kind TEXT, outcome JSONB) RETURNS VOID LANGUAGE sql AS $$
+  SELECT pg_temp.insert_row('procedure_decisions', pg_temp.entity(pg_temp.u('de', number)) || pg_temp.key('parent_procedure', pg_temp.u('cc', 12001)) || pg_temp.key('parent_template', pg_temp.u('cb', 12002))
+    || pg_temp.key('step', pg_temp.u('b3', 12002)) || pg_temp.key('for_each_value', pg_temp.u('a1', 12001)) || pg_temp.key('for_each_asset', pg_temp.u('da', 12000 + tube))
+    || jsonb_build_object('decision_kind_id', kind, 'iteration', pass, 'attempt', 1, 'decided_by_id', '10000000-0000-7000-8000-000000000001', 'decided_at', now()));
+  SELECT pg_temp.insert_row(format('procedure_%s_decisions', kind)::REGCLASS, pg_temp.entity(pg_temp.u('de', number)) || pg_temp.key('parent_procedure', pg_temp.u('cc', 12001)) || outcome)
+$$;
+CREATE FUNCTION pg_temp.recomputed(variable INTEGER) RETURNS TEXT LANGUAGE sql AS $$
+  SELECT string_agg(format('%s:%s', iteration, coalesce(float_value::TEXT, 'empty')), ' ' ORDER BY iteration) FROM recomputed_values('30000000-0000-7000-8000-000000000001', pg_temp.u('cc', 12001)) WHERE variable_id = pg_temp.u('b1', variable)
+$$;
+CREATE FUNCTION pg_temp.means() RETURNS TEXT LANGUAGE sql AS 'SELECT pg_temp.recomputed(120022)';
+CREATE FUNCTION pg_temp.derive(number INTEGER, variable INTEGER, pass BIGINT, reading DOUBLE PRECISION) RETURNS VOID LANGUAGE sql AS $$
+  SELECT pg_temp.value(pg_temp.u('a1', number), pg_temp.u('b1', variable), pg_temp.u('cc', 12001), 'procedure_values', jsonb_build_object('float_value', reading));
+  SELECT pg_temp.insert_row('procedure_values', pg_temp.entity(pg_temp.u('a1', number)) || pg_temp.key('procedure', pg_temp.u('cc', 12001)) || pg_temp.key('procedure_template', pg_temp.u('cb', 12002)) || pg_temp.key('variable', pg_temp.u('b1', variable))
+    || jsonb_build_object('version', 1, 'iteration', pass, 'recorded_by_id', '10000000-0000-7000-8000-000000000001'))
+$$;
+CREATE FUNCTION pg_temp.derive_again(number INTEGER, variable INTEGER, pass BIGINT, next_version INTEGER, reading DOUBLE PRECISION) RETURNS VOID LANGUAGE sql AS $$
+  SELECT pg_temp.value(pg_temp.u('a1', number), pg_temp.u('b1', variable), pg_temp.u('cc', 12001), 'procedure_values', jsonb_build_object('float_value', reading));
+  SELECT pg_temp.insert_row('procedure_values', pg_temp.entity(pg_temp.u('a1', number)) || pg_temp.key('procedure', pg_temp.u('cc', 12001)) || pg_temp.key('procedure_template', pg_temp.u('cb', 12002)) || pg_temp.key('variable', pg_temp.u('b1', variable))
+    || jsonb_build_object('version', next_version, 'iteration', pass, 'recorded_by_id', '10000000-0000-7000-8000-000000000001'));
+  SELECT pg_temp.insert_row('procedure_value_corrections', pg_temp.entity(pg_temp.u('ac', number)) || pg_temp.key('procedure', pg_temp.u('cc', 12001)) || pg_temp.key('variable', pg_temp.u('b1', variable))
+    || jsonb_build_object('version', next_version, 'iteration', pass, 'reason', 'The reading was checked against the notebook.', 'flips_decisions', false))
+$$;
+SELECT lives_ok($$
+  SET LOCAL ROLE authenticated;
+  SELECT pg_temp.new_asset(pg_temp.u('da', number), 'mean tube ' || number, pg_temp.u('d2', 2)) FROM generate_series(12001, 12004) number;
+  SELECT pg_temp.new_template(pg_temp.u('cb', number), name) FROM (VALUES (12001, 'weigh one tube'), (12002, 'weigh the tubes')) templates(number, name);
+  RESET ROLE;
+  SELECT pg_temp.variable(120010, 12001, 'sample', 'input', '{"value_kind_id":"asset","storage_id":"asset","role_id":"input","requires_asset":false}' || pg_temp.key('asset_model', pg_temp.u('d2', 1))), pg_temp.holds_number(120011, 12001, 'mass', 'output', 'mg');
+  SELECT pg_temp.collection(120020, 12002, 'batch'), pg_temp.holds_number(120021, 12002, 'mass', 'local', 'mg'), pg_temp.holds_number(120022, 12002, 'mean_mass', 'local', 'g'), pg_temp.derives(120022, 12002, 'mean_of', 120021), pg_temp.holds_number(120023, 12002, 'tare', 'local', 'mg'), pg_temp.holds_number(120024, 12002, 'gross_mass', 'local', 'mg'), pg_temp.derives(120024, 12002, 'sum', 120022, 120023);
+  SELECT pg_temp.holds_number(120025, 12002, 'factor', 'local', '1'), pg_temp.holds_number(120026, 12002, 'scaled_mass', 'local', 'mg'), pg_temp.derives(120026, 12002, 'product', 120024, 120025);
+  SELECT pg_temp.variable(120027, 12002, 'poured_mass', 'input', '{"value_kind_id":"number","storage_id":"float","unit":"mg","minimum_float":0,"maximum_float":100,"default_float":7,"nullable":false}');
+  UPDATE procedure_template_derived_variables SET instructs_variable_namespace_id = '30000000-0000-7000-8000-000000000001', instructs_variable_id = pg_temp.u('b1', 120027) WHERE variable_id = pg_temp.u('b1', 120026);
+  UPDATE procedure_templates SET state_id = 'published' WHERE id = pg_temp.u('cb', 12001);
+  SET LOCAL ROLE authenticated;
+  SELECT pg_temp.new_step(pg_temp.u('b3', 12002), pg_temp.u('cb', 12002), pg_temp.u('cb', 12001), 'weigh', 0);
+  RESET ROLE;
+  SELECT pg_temp.iterate(12002, 12002, 120020), pg_temp.bind(12021, 12002, 120010, 120020), pg_temp.bind(12022, 12002, 120011, 120021);
+  UPDATE procedure_template_steps SET repeated = TRUE, waits_for_batch = FALSE WHERE id = pg_temp.u('b3', 12002);
+  UPDATE procedure_templates SET state_id = 'published' WHERE id = pg_temp.u('cb', 12002);
+  SELECT pg_temp.start_run(pg_temp.u('cc', 12001), pg_temp.u('cb', 12002), 'in_progress', NULL, NULL), pg_temp.record(12001, 12001, 120020, 1, '{}');
+  SELECT pg_temp.element(12001, 12000 + tube, tube) FROM generate_series(1, 3) tube;
+  SET CONSTRAINTS ALL IMMEDIATE$$, 'three tubes wait for their weighing');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT is(pg_temp.means(), '1:empty', 'T599 a tube ready to be weighed leaves the mean empty');
+SELECT lives_ok('SELECT pg_temp.weigh_tube(12011, 1, 10), pg_temp.weigh_tube(12012, 2, 20)', 'two weighed');
+SELECT is(pg_temp.means(), '1:empty', 'T331 a partial batch has no mean');
+SELECT throws_ok($$SELECT pg_temp.derive(12042, 120022, 1, 15); SET CONSTRAINTS ALL IMMEDIATE$$, '23514', 'Derived value differs from its current inputs', 'T331 refuses a mean of a partial batch');
+SET CONSTRAINTS ALL DEFERRED;
+SAVEPOINT third;
+SELECT lives_ok($$SELECT pg_temp.settle_tube(12013, 3, 1, 'skip', '{"note":"The balance broke."}')$$, 'the third is skipped');
+SELECT is(pg_temp.means(), '1:15', 'T469 T605 a skipped tube is left out');
+ROLLBACK TO third;
+SELECT lives_ok('SELECT pg_temp.weigh_tube(12013, 3, 60)', 'the third is weighed');
+SELECT is(pg_temp.means(), '1:30', 'T331 T473 T601 a whole batch has its mean, in the stored unit of its readings');
+SELECT is(pg_temp.recomputed(120022) || ' | ' || pg_temp.recomputed(120024), '1:30 | 1:empty', 'a sum waits for its tare and its stored mean');
+SELECT pg_temp.record(12040, 12001, 120023, 1, '{"float_value":5}'), pg_temp.record(12041, 12001, 120025, 1, '{"float_value":2}');
+SELECT is(pg_temp.recomputed(120024), '1:empty', 'a sum waits for the mean to be stored');
+SAVEPOINT apart;
+CREATE FUNCTION pg_temp.computed(run INTEGER, variable INTEGER) RETURNS TEXT LANGUAGE sql AS $$
+  SELECT string_agg(format('%s:%s', iteration, coalesce(float_value::TEXT, 'empty')), ' ' ORDER BY iteration) FROM recomputed_values('30000000-0000-7000-8000-000000000001', pg_temp.u('cc', run)) WHERE variable_id = pg_temp.u('b1', variable)
+$$;
+CREATE FUNCTION pg_temp.hold_tube(run INTEGER, caller INTEGER, step INTEGER, tube INTEGER, batch INTEGER, reading DOUBLE PRECISION) RETURNS VOID LANGUAGE sql AS $$
+  SELECT pg_temp.sampled_run(run, caller, step, 12001, tube, batch);
+  SELECT pg_temp.record(run, run, 120011, 1, jsonb_build_object('float_value', reading));
+  SELECT pg_temp.complete(run)
+$$;
+SELECT lives_ok($$
+  SET LOCAL ROLE authenticated;
+  SELECT pg_temp.new_asset(pg_temp.u('da', number), 'apart tube ' || number, pg_temp.u('d2', 2)) FROM generate_series(12011, 12014) number;
+  RESET ROLE;
+  SELECT pg_temp.start_run(pg_temp.u('cc', 12050), pg_temp.u('cb', 12002), 'in_progress', NULL, NULL), pg_temp.record(12060, 12050, 120020, 1, '{}');
+  SELECT pg_temp.element(12060, 12010 + tube, tube) FROM generate_series(1, 2) tube;
+  SELECT pg_temp.hold_tube(12061, 12050, 12002, 12011, 12060, 0), pg_temp.hold_tube(12062, 12050, 12002, 12012, 12060, 0);
+  SET CONSTRAINTS ALL IMMEDIATE$$, 'a second run weighs two empty tubes');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT is(pg_temp.computed(12001, 120022) || ' | ' || pg_temp.computed(12050, 120022), '1:30 | 1:0', 'T332 each run has the mean of its own batch');
+SELECT lives_ok($$
+  SELECT pg_temp.value(pg_temp.u('a1', 12063), pg_temp.u('b1', 120022), pg_temp.u('cc', 12050), 'procedure_values', '{"float_value":0}');
+  SELECT pg_temp.insert_row('procedure_values', pg_temp.entity(pg_temp.u('a1', 12063)) || pg_temp.key('procedure', pg_temp.u('cc', 12050)) || pg_temp.key('procedure_template', pg_temp.u('cb', 12002)) || pg_temp.key('variable', pg_temp.u('b1', 120022))
+    || '{"version":1,"recorded_by_id":"10000000-0000-7000-8000-000000000001"}');
+  SET CONSTRAINTS ALL IMMEDIATE$$, 'T467 accepts a mean of zero where the recomputed one is zero');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT lives_ok($$
+  SET LOCAL ROLE authenticated;
+  SELECT pg_temp.new_template(pg_temp.u('cb', 12003), 'rinse and weigh the tubes');
+  RESET ROLE;
+  SELECT pg_temp.collection(120030, 12003, 'batch'), pg_temp.holds_number(120031, 12003, 'mass', 'local', 'mg'), pg_temp.holds_number(120032, 12003, 'mean_mass', 'local', 'mg'), pg_temp.derives(120032, 12003, 'mean_of', 120031);
+  SET LOCAL ROLE authenticated;
+  SELECT pg_temp.new_step(pg_temp.u('b3', 12003), pg_temp.u('cb', 12003), pg_temp.u('cb', 12001), 'rinse', 0), pg_temp.new_step(pg_temp.u('b3', 12004), pg_temp.u('cb', 12003), pg_temp.u('cb', 12001), 'weigh', 1);
+  SELECT pg_temp.new_edge(pg_temp.u('b3', 12003), pg_temp.u('b3', 12004));
+  RESET ROLE;
+  UPDATE procedure_template_steps SET for_each_variable_namespace_id = '30000000-0000-7000-8000-000000000001', for_each_variable_id = pg_temp.u('b1', 120030) WHERE id = pg_temp.u('b3', 12004);
+  SELECT pg_temp.iterate(12003, 12003, 120030), pg_temp.bind(12031, 12003, 120010, 120030), pg_temp.bind(12032, 12004, 120010, 120030), pg_temp.bind(12033, 12004, 120011, 120031);
+  UPDATE procedure_template_steps SET waits_for_batch = FALSE WHERE parent_template_id = pg_temp.u('cb', 12003);
+  UPDATE procedure_templates SET state_id = 'published' WHERE id = pg_temp.u('cb', 12003);
+  SELECT pg_temp.start_run(pg_temp.u('cc', 12070), pg_temp.u('cb', 12003), 'in_progress', NULL, NULL), pg_temp.record(12070, 12070, 120030, 1, '{}');
+  SELECT pg_temp.element(12070, 12012 + tube, tube) FROM generate_series(1, 2) tube;
+  SELECT pg_temp.hold_tube(12071, 12070, 12003, 12013, 12070, 1), pg_temp.hold_tube(12073, 12070, 12004, 12013, 12070, 40);
+  SET CONSTRAINTS ALL IMMEDIATE$$, 'one of two tubes is rinsed and weighed');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT is(pg_temp.computed(12070, 120032), '1:empty', 'T598 a tube that has yet to be rinsed leaves the mean empty');
+SELECT lives_ok('SELECT pg_temp.hold_tube(12072, 12070, 12003, 12014, 12070, 1), pg_temp.hold_tube(12074, 12070, 12004, 12014, 12070, 60)', 'the other tube is rinsed and weighed');
+SELECT is(pg_temp.computed(12070, 120032), '1:50', 'T598 the mean waits for the step of every tube');
+ROLLBACK TO apart;
+SAVEPOINT judged;
+SELECT throws_ok($$SELECT pg_temp.derive(12042, 120022, 1, 31); SET CONSTRAINTS ALL IMMEDIATE$$, '23514', 'Derived value differs from its current inputs', 'T333 refuses a mean its readings do not give');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_ok($$SELECT pg_temp.derive(12042, 120022, 1, 30.000001); SET CONSTRAINTS ALL IMMEDIATE$$, '23514', 'Derived value differs from its current inputs', 'T467 refuses a mean beyond the tolerance');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT lives_ok($$SELECT pg_temp.derive(12042, 120022, 1, 30.00000001); SET CONSTRAINTS ALL IMMEDIATE$$, 'T467 accepts a mean within the tolerance');
+ROLLBACK TO judged;
+SELECT throws_ok($$SELECT pg_temp.derive(12042, 120022, 2, 30); SET CONSTRAINTS ALL IMMEDIATE$$, '23514', 'Derived value differs from its current inputs', 'refuses a mean for a pass no tube reached');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT throws_ok($$SELECT pg_temp.derive(12043, 120024, 1, 35); SET CONSTRAINTS ALL IMMEDIATE$$, '23514', 'Derived value differs from its current inputs', 'refuses a sum stored before its mean');
+SET CONSTRAINTS ALL DEFERRED;
+SELECT pg_temp.derive(12042, 120022, 1, 30);
+SELECT is(pg_temp.recomputed(120024) || ' | ' || pg_temp.recomputed(120026), '1:35 | 1:empty', 'a sum reads the stored mean');
+SELECT pg_temp.derive(12043, 120024, 1, 35);
+SELECT is(pg_temp.recomputed(120026), '1:70', 'a product reads the stored sum');
+CREATE FUNCTION pg_temp.shown(variable_name TEXT) RETURNS TEXT LANGUAGE sql AS $$
+  SELECT coalesce(string_agg(format('%s:%s', iteration, float_value), ' ' ORDER BY iteration), 'empty') FROM procedure_readings WHERE procedure_id = pg_temp.u('cc', 12001) AND name = variable_name AND float_value IS NOT NULL
+$$;
+CREATE FUNCTION pg_temp.read_by(decision INTEGER, variable INTEGER) RETURNS TEXT LANGUAGE sql AS $$
+  SELECT coalesce(string_agg(ltrim(right(value_id::TEXT, 6), '0'), ' ' ORDER BY version), 'empty') FROM procedure_decision_frames WHERE id = pg_temp.u('de', decision) AND variable_id = pg_temp.u('b1', variable)
+$$;
+CREATE FUNCTION pg_temp.questioned(decision INTEGER) RETURNS TEXT LANGUAGE sql AS $$
+  SELECT coalesce(string_agg(ltrim(right(value_id::TEXT, 6), '0'), ' ' ORDER BY value_id), 'none') FROM procedure_decision_flags WHERE decision_id = pg_temp.u('de', decision)
+$$;
+CREATE FUNCTION pg_temp.instructed() RETURNS TEXT LANGUAGE sql AS $$
+  SELECT format('%s %s', instructed_float, deviates) FROM instructed_values WHERE procedure_id = pg_temp.u('cc', 12001) AND variable_id = pg_temp.u('b1', 120027)
+$$;
+SAVEPOINT reading;
+SELECT is(pg_temp.shown('mean_mass') || ' | ' || pg_temp.shown('scaled_mass'), '1:30 | empty', 'a run reads the derived values it stored');
+SELECT pg_temp.record(12049, 12001, 120027, 1, '{"float_value":70}');
+SELECT is(pg_temp.instructed(), '7 t', 'T625 a derived value not stored yet instructs nothing, and the default does');
+SELECT pg_temp.derive(12044, 120026, 1, 70);
+SELECT is(pg_temp.instructed(), '70 f', 'T625 a derived value instructs its input before the default');
+SELECT is_empty($$SELECT 1 FROM passed_values WHERE procedure_id = pg_temp.u('cc', 12001) AND value_id = pg_temp.u('a1', 12049)$$, 'an input equal to a value its own run derived was passed by no call');
+SELECT lives_ok($$SELECT pg_temp.settle_tube(12021, 1, 1, 'loop', '{"outcome_id":"again"}');
+  SELECT pg_temp.insert_row('procedure_decision_inputs', pg_temp.entity(pg_temp.u('df', 12021)) || pg_temp.key('parent_procedure', pg_temp.u('cc', 12001)) || pg_temp.key('decision', pg_temp.u('de', 12021))
+    || pg_temp.key('value', pg_temp.u('a1', 12042)) || pg_temp.key('value_resource', pg_temp.u('cc', 12001)) || '{"read_name":"mean_mass"}')$$, 'the rule of the first pass reads the mean');
+SELECT is(pg_temp.shown('mean_mass'), 'empty', 'T602 the mean of the next pass is read as empty');
+SELECT is(pg_temp.instructed(), '7 t', 'T625 an empty derived value instructs nothing');
+SELECT is(pg_temp.read_by(12021, 120022) || ' | ' || pg_temp.read_by(12021, 120026), '12042 | 12044', 'T602 a decision reads the derived values of its own pass');
+SELECT is(pg_temp.questioned(12021), 'none', 'the next pass flags no decision of the first');
+SELECT lives_ok($$SELECT pg_temp.weigh_tube(12014, 1, 4, 2); SELECT pg_temp.derive(12048, 120022, 2, 28); SELECT pg_temp.settle_tube(12025, 1, 2, 'loop', '{"outcome_id":"done"}')$$, 'the second pass has its mean');
+SELECT is(pg_temp.shown('mean_mass'), '2:28', 'T603 a run reads the mean of the last pass');
+SELECT is(pg_temp.read_by(12021, 120022) || ' | ' || pg_temp.read_by(12025, 120022), '12042 | 12048', 'each decision reads the mean of its own pass');
+SELECT is(pg_temp.questioned(12021), 'none', 'the mean of a later pass flags no earlier decision');
+SAVEPOINT emptied;
+SELECT lives_ok($$SELECT pg_temp.record(12002, 12001, 120020, 2, '{}'), pg_temp.insert_row('procedure_value_corrections', pg_temp.entity(pg_temp.u('ac', 12002)) || pg_temp.key('procedure', pg_temp.u('cc', 12001)) || pg_temp.key('variable', pg_temp.u('b1', 120020))
+  || '{"version":2,"reason":"A tube was found.","flips_decisions":false}'); SELECT pg_temp.element(12002, 12000 + tube, tube) FROM generate_series(1, 4) tube$$, 'a tube joins after the decision');
+SELECT is(pg_temp.read_by(12021, 120022) || ' | ' || pg_temp.shown('mean_mass'), 'empty | empty', 'T468 a mean whose batch grew is read as empty');
+SELECT is(pg_temp.questioned(12021), '12042', 'T468 the decision that read it is flagged at once');
+ROLLBACK TO emptied;
+SELECT lives_ok($$SELECT pg_temp.correct(12031, 12012, 120011, 2, 26), pg_temp.derive_again(12045, 120022, 1, 2, 32)$$, 'a reading and the mean of the first pass are corrected');
+SELECT is(pg_temp.questioned(12021) || ' | ' || pg_temp.questioned(12025), '12045 | none', 'T468 the new version flags the decision that read the old one');
+SELECT ok(step_feeds('30000000-0000-7000-8000-000000000001', pg_temp.u('b3', 12002), '30000000-0000-7000-8000-000000000001', pg_temp.u('b1', 120026))
+  AND NOT step_feeds('30000000-0000-7000-8000-000000000001', pg_temp.u('b3', 12002), '30000000-0000-7000-8000-000000000001', pg_temp.u('b1', 120023)), 'a step feeds the product through the mean and the sum, and not the tare');
+ROLLBACK TO reading;
+SAVEPOINT followed;
+-- Commits as the signed-in person, whose access decides which runs must follow.
+CREATE FUNCTION pg_temp.commit_as_person() RETURNS VOID LANGUAGE plpgsql AS $$
+BEGIN
+  SET LOCAL ROLE authenticated; SET CONSTRAINTS ALL IMMEDIATE; RESET ROLE; SET CONSTRAINTS ALL DEFERRED;
+END
+$$;
+SELECT pg_temp.derive(12044, 120026, 1, 70);
+SELECT lives_ok('SELECT pg_temp.commit_as_person()', 'three derived values are stored');
+SELECT throws_ok($$SELECT pg_temp.correct(12031, 12012, 120011, 2, 26); SELECT pg_temp.commit_as_person()$$, '23514', 'Derived value differs from its current inputs', 'T176 refuses a correction that leaves the mean behind');
+SELECT throws_ok($$SELECT pg_temp.correct(12031, 12012, 120011, 2, 26), pg_temp.derive_again(12045, 120022, 1, 2, 32); SELECT pg_temp.commit_as_person()$$, '23514', 'Derived value differs from its current inputs', 'T176 refuses a correction that leaves the sum behind');
+SELECT throws_ok($$SELECT pg_temp.settle_tube(12022, 3, 1, 'loop', '{"outcome_id":"failed","note":"The tube leaked."}'); SELECT pg_temp.commit_as_person()$$, '23514', 'Derived value differs from its current inputs', 'refuses a failed tube that leaves the mean behind');
+SELECT lives_ok($$SELECT pg_temp.correct(12031, 12012, 120011, 2, 26), pg_temp.derive_again(12045, 120022, 1, 2, 32), pg_temp.derive_again(12046, 120024, 1, 2, 37), pg_temp.derive_again(12047, 120026, 1, 2, 74); SELECT pg_temp.commit_as_person()$$, 'T176 a correction reaches every value computed from it');
+SELECT pg_temp.settle_tube(12050 + tube, tube, 1, 'loop', '{"outcome_id":"done"}') FROM generate_series(1, 3) tube;
+SELECT lives_ok($$SELECT pg_temp.complete(12001); SELECT pg_temp.commit_as_person()$$, 'the run completes with its derived values');
+ROLLBACK TO followed;
+SELECT pg_temp.settle_tube(12050 + tube, tube, 1, 'loop', '{"outcome_id":"done"}') FROM generate_series(1, 3) tube;
+SELECT throws_ok($$SELECT pg_temp.complete(12001); SET CONSTRAINTS ALL IMMEDIATE$$, '23514', 'Derived value differs from its current inputs', 'refuses completing a run that lacks its product');
+SET CONSTRAINTS ALL DEFERRED;
+ROLLBACK TO followed;
+SELECT lives_ok($$SELECT pg_temp.settle_tube(12021, 1, 1, 'loop', '{"outcome_id":"again"}')$$, 'the first tube goes again');
+SELECT is(pg_temp.means(), '1:30 2:empty', 'the pass keeps its mean and the next one is empty');
+SELECT is(pg_temp.recomputed(120024) || ' | ' || pg_temp.recomputed(120026), '1:35 2:empty | 1:70 2:empty', 'the next pass is empty for every value read from the mean');
+SELECT lives_ok('SELECT pg_temp.weigh_tube(12014, 1, 4, 2)', 'the first tube is weighed again');
+SELECT is(pg_temp.means(), '1:30 2:28', 'the second pass has its own mean');
+SELECT lives_ok($$SELECT pg_temp.correct(12031, 12012, 120011, 2, 26)$$, 'a mass is corrected');
+SELECT is(pg_temp.means(), '1:32 2:30', 'T468 a corrected mass reaches both passes');
+SELECT lives_ok($$SELECT pg_temp.settle_tube(12022, 3, 1, 'loop', '{"outcome_id":"failed","note":"The tube leaked."}')$$, 'the third tube failed');
+SELECT is(pg_temp.means(), '1:18 2:15', 'T606 a failed tube is left out');
+SAVEPOINT late;
+SELECT lives_ok($$SELECT pg_temp.record(12002, 12001, 120020, 2, '{}'), pg_temp.insert_row('procedure_value_corrections', pg_temp.entity(pg_temp.u('ac', 12002)) || pg_temp.key('procedure', pg_temp.u('cc', 12001)) || pg_temp.key('variable', pg_temp.u('b1', 120020))
+  || '{"version":2,"reason":"A tube was found.","flips_decisions":false}'); SELECT pg_temp.element(12002, 12000 + tube, tube) FROM generate_series(1, 4) tube$$, 'a tube joins the batch');
+SELECT is(pg_temp.means(), '1:empty 2:empty', 'a late tube empties the means');
+SELECT is(pg_temp.recomputed(120024) || ' | ' || pg_temp.recomputed(120026), '1:empty 2:empty | 1:empty 2:empty', 'a late tube empties what was read from the mean');
+ROLLBACK TO late;
+SELECT lives_ok($$SELECT pg_temp.settle_tube(12023, 2, 1, 'loop', '{"outcome_id":"again"}'); SELECT pg_temp.sampled_run(12015, 12001, 12002, 12001, 12002, 12001, 2); SELECT pg_temp.record(12015, 12015, 120011, 1, '{"float_value":99}')$$, 'the second tube is in its second pass');
+SELECT is(pg_temp.means(), '1:18 2:empty', 'T600 an open run gives no reading');
+SELECT lives_ok($$UPDATE procedures SET status_id = 'aborted', ended_at = now(), note = 'The balance drifted.' WHERE id = pg_temp.u('cc', 12015)$$, 'the run is aborted');
+SELECT is(pg_temp.means(), '1:18 2:empty', 'T604 an aborted run gives no reading');
+SAVEPOINT stopped;
+SELECT lives_ok($$SELECT pg_temp.insert_row('procedure_step_stops', pg_temp.entity(pg_temp.u('e3', 12001)) || pg_temp.key('parent_procedure', pg_temp.u('cc', 12001)) || pg_temp.key('parent_template', pg_temp.u('cb', 12002)) || pg_temp.key('step', pg_temp.u('b3', 12002))
+    || jsonb_build_object('stop_kind_id', 'ended', 'reason', 'The balance broke.', 'stopped_by_id', '10000000-0000-7000-8000-000000000001', 'stopped_at', now()));
+  SELECT pg_temp.insert_row('procedure_step_stop_samples', pg_temp.entity(pg_temp.u('e4', 12001)) || pg_temp.key('stop', pg_temp.u('e3', 12001)) || pg_temp.key('parent_procedure', pg_temp.u('cc', 12001)) || pg_temp.key('for_each_value', pg_temp.u('a1', 12001))
+    || pg_temp.key('asset', pg_temp.u('da', 12002)) || '{"stop_kind_id":"ended","iteration":2}')$$, 'the second tube is stopped in its second pass');
+SELECT is(pg_temp.means(), '1:18 2:4', 'T468 a stopped tube leaves the pass it was stopped in');
+SELECT lives_ok($$SELECT pg_temp.insert_row('procedure_stop_reversals', pg_temp.entity(pg_temp.u('e5', 12001)) || pg_temp.key('parent_procedure', pg_temp.u('cc', 12001)) || pg_temp.key('stop_sample', pg_temp.u('e4', 12001))
+    || jsonb_build_object('reason', 'The balance works.', 'reversed_by_id', '10000000-0000-7000-8000-000000000001', 'reversed_at', now()))$$, 'the stop is reversed');
+SELECT is(pg_temp.means(), '1:18 2:empty', 'T468 a reversed stop empties the pass again');
+SELECT throws_ok($$UPDATE procedure_values SET iteration = 2 WHERE id = pg_temp.u('a1', 12011)$$, '23514', NULL, 'a recorded value keeps its pass');
+ROLLBACK TO derived_values;
+SET CONSTRAINTS ALL DEFERRED;
 ROLLBACK TO loads;
 -- Who reads and records values. The founder shares single rows with a colleague, and with a laboratory of another organization.
 SAVEPOINT access;

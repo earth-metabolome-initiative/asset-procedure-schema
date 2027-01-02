@@ -18,15 +18,6 @@ pub mod connetto_durable_failures_model {
     #[table_model(ancestors(aps_connetto_durable_instances::connetto_durable_instances))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[diesel(primary_key(major, instance))]
-    #[table_model(
-        foreign_key(
-            (major, instance),
-            (
-                ::aps_connetto_durable_instances::connetto_durable_instances::major,
-                ::aps_connetto_durable_instances::connetto_durable_instances::instance
-            )
-        )
-    )]
     #[diesel(table_name = connetto_durable_failures)]
     pub struct ConnettoDurableFailure {
         /// Schema major whose engine recorded the failure.
@@ -405,15 +396,6 @@ pub mod connetto_durable_retirements_model {
     #[table_model(ancestors(aps_connetto_durable_instances::connetto_durable_instances))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[diesel(primary_key(major, instance))]
-    #[table_model(
-        foreign_key(
-            (major, instance),
-            (
-                ::aps_connetto_durable_instances::connetto_durable_instances::major,
-                ::aps_connetto_durable_instances::connetto_durable_instances::instance
-            )
-        )
-    )]
     #[diesel(table_name = connetto_durable_retirements)]
     pub struct ConnettoDurableRetirement {
         /// Schema major whose engine retired the query.
@@ -592,15 +574,6 @@ pub mod connetto_durable_unread_changes_model {
     #[table_model(ancestors(aps_connetto_durable_instances::connetto_durable_instances))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[diesel(primary_key(major, instance))]
-    #[table_model(
-        foreign_key(
-            (major, instance),
-            (
-                ::aps_connetto_durable_instances::connetto_durable_instances::major,
-                ::aps_connetto_durable_instances::connetto_durable_instances::instance
-            )
-        )
-    )]
     #[diesel(table_name = connetto_durable_unread_changes)]
     pub struct ConnettoDurableUnreadChange {
         /// Schema major whose engine recorded the change.

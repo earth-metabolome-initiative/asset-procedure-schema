@@ -30,6 +30,7 @@ pub struct ConnettoDurableReceipt {
     #[infallible]
     checkpoint: Vec<u8>,
     /// Operation the receipt stored, or `NULL` for an installed engine.
+    #[table_model(database_default)]
     #[infallible]
     #[diesel(sql_type = ::diesel::sql_types::Jsonb)]
     operation: Option<::serde_json::Value>,

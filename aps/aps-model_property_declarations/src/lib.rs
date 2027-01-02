@@ -173,27 +173,33 @@ pub mod asset_property_values_model {
         #[infallible]
         version: i32,
         /// Namespace of `writing_procedure_id`.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         writing_procedure_namespace_id: Option<::rosetta_uuid::Uuid>,
         /// Run whose variable wrote the value, absent for a value typed on the
         /// asset.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         writing_procedure_id: Option<::rosetta_uuid::Uuid>,
         /// Namespace of `writing_procedure_template_id`.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         writing_procedure_template_namespace_id: Option<::rosetta_uuid::Uuid>,
         /// Template of the writing run.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         writing_procedure_template_id: Option<::rosetta_uuid::Uuid>,
         /// Namespace of `writing_variable_id`.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         writing_variable_namespace_id: Option<::rosetta_uuid::Uuid>,
         /// Variable of the writing run that wrote the value.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         writing_variable_id: Option<::rosetta_uuid::Uuid>,
@@ -224,22 +230,28 @@ pub mod asset_property_values_model {
             ) = (
                 <Self as diesel_builders::MayGetColumn<
                     asset_property_values::writing_procedure_namespace_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     asset_property_values::writing_procedure_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     asset_property_values::writing_procedure_template_namespace_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     asset_property_values::writing_procedure_template_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     asset_property_values::writing_variable_namespace_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     asset_property_values::writing_variable_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
             ) {
                 if (*writing_procedure_namespace_id).is_none() != (*writing_procedure_id).is_none()
                 {
@@ -760,6 +772,7 @@ pub mod model_property_declarations_model {
         /// Name of the property.
         name: String,
         /// What the property describes.
+        #[table_model(database_default)]
         description: Option<String>,
         /// Whether each asset of the model holds its own value.
         #[table_model(database_default)]

@@ -25,15 +25,6 @@ pub mod freezer_models_model {
     ))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[diesel(primary_key(namespace_id, id))]
-    #[table_model(
-        foreign_key(
-            (namespace_id, id),
-            (
-                ::aps_physical_asset_models::physical_asset_models::namespace_id,
-                ::aps_physical_asset_models::physical_asset_models::id
-            )
-        )
-    )]
     #[table_model(default(
         aps_resources::resources::kind,
         ::aps_authz_resource_kind::ResourceKind::Ownable
@@ -322,15 +313,6 @@ pub mod freezing_procedure_templates_model {
     ))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[diesel(primary_key(namespace_id, id))]
-    #[table_model(
-        foreign_key(
-            (namespace_id, id),
-            (
-                ::aps_procedure_templates::procedure_templates::namespace_id,
-                ::aps_procedure_templates::procedure_templates::id
-            )
-        )
-    )]
     #[table_model(
         foreign_key(
             (
@@ -933,15 +915,6 @@ pub mod freezing_procedures_model {
     #[diesel(primary_key(namespace_id, id))]
     #[table_model(
         foreign_key(
-            (namespace_id, id),
-            (
-                ::aps_procedure_statuses::procedures::namespace_id,
-                ::aps_procedure_statuses::procedures::id
-            )
-        )
-    )]
-    #[table_model(
-        foreign_key(
             (
                 freezing_procedure_template_namespace_id,
                 freezing_procedure_template_id,
@@ -1023,6 +996,7 @@ pub mod freezing_procedures_model {
         #[infallible]
         status_id: String,
         /// Measured temperature k.
+        #[table_model(database_default)]
         temperature_k: Option<f64>,
         /// Archive state inherited from this resource.
         #[same_as(aps_procedure_statuses::procedures::archived)]
@@ -1074,7 +1048,8 @@ pub mod freezing_procedures_model {
                 >>::may_get_column_ref(self),
                 <Self as diesel_builders::MayGetColumn<
                     freezing_procedures::temperature_k,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
             ) && !((status_id.as_str() != "completed") || (*temperature_k).is_some())
             {
                 return Err(

@@ -64,10 +64,12 @@ pub mod connetto_file_attachments_model {
         file_id: Vec<u8>,
         /// User who attached the file, `NULL` when a share link or an
         /// installation attached it.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         attached_by_user_id: Option<::rosetta_uuid::Uuid>,
         /// Key of the share link or installation that attached the file.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         attached_by_key: Option<::rosetta_uuid::Uuid>,
@@ -201,15 +203,6 @@ pub mod digital_asset_models_model {
     #[table_model(ancestors(aps_resources::resources, aps_asset_models::asset_models))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[diesel(primary_key(namespace_id, id))]
-    #[table_model(
-        foreign_key(
-            (namespace_id, id),
-            (
-                ::aps_asset_models::asset_models::namespace_id,
-                ::aps_asset_models::asset_models::id
-            )
-        )
-    )]
     #[table_model(default(
         aps_resources::resources::kind,
         ::aps_authz_resource_kind::ResourceKind::Ownable
@@ -501,12 +494,6 @@ pub mod digital_assets_model {
     #[table_model(ancestors(aps_resources::resources, aps_assets::assets))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[diesel(primary_key(namespace_id, id))]
-    #[table_model(
-        foreign_key(
-            (namespace_id, id),
-            (::aps_assets::assets::namespace_id, ::aps_assets::assets::id)
-        )
-    )]
     #[table_model(
         foreign_key(
             (namespace_id, id, file_id),
@@ -818,15 +805,6 @@ pub mod photograph_models_model {
     ))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[diesel(primary_key(namespace_id, id))]
-    #[table_model(
-        foreign_key(
-            (namespace_id, id),
-            (
-                ::aps_digital_asset_models::digital_asset_models::namespace_id,
-                ::aps_digital_asset_models::digital_asset_models::id
-            )
-        )
-    )]
     #[table_model(default(
         aps_resources::resources::kind,
         ::aps_authz_resource_kind::ResourceKind::Ownable
@@ -1160,15 +1138,6 @@ pub mod photograph_procedure_templates_model {
     #[diesel(primary_key(namespace_id, id))]
     #[table_model(
         foreign_key(
-            (namespace_id, id),
-            (
-                ::aps_procedure_templates::procedure_templates::namespace_id,
-                ::aps_procedure_templates::procedure_templates::id
-            )
-        )
-    )]
-    #[table_model(
-        foreign_key(
             (
                 photographed_with_slot_namespace_id,
                 photographed_with_slot_id,
@@ -1396,28 +1365,34 @@ pub mod photograph_procedure_templates_model {
         #[table_model(generated)]
         photographed_with_slot_role_id: String,
         /// Namespace of `photographed_asset_slot_id`.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         photographed_asset_slot_namespace_id: Option<::rosetta_uuid::Uuid>,
         /// Slot declaring the `photographed_asset` assets, absent when the
         /// photograph shows no asset, such as an overview of a site.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         photographed_asset_slot_id: Option<::rosetta_uuid::Uuid>,
         /// Namespace of `photographed_asset_model_id`.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         photographed_asset_model_namespace_id: Option<::rosetta_uuid::Uuid>,
         /// Admissible model for the `photographed_asset` slot.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         photographed_asset_model_id: Option<::rosetta_uuid::Uuid>,
         /// Namespace of `photographed_asset_model_organization_id`.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         photographed_asset_model_organization_namespace_id: Option<::rosetta_uuid::Uuid>,
         /// connetto organization owning the row named by
         /// `photographed_asset_model_id`.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         photographed_asset_model_organization_id: Option<::rosetta_uuid::Uuid>,
@@ -1495,10 +1470,12 @@ pub mod photograph_procedure_templates_model {
             ) = (
                 <Self as diesel_builders::MayGetColumn<
                     photograph_procedure_templates::photographed_asset_model_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     photograph_procedure_templates::photographed_asset_model_organization_namespace_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
             )
                 && (*photographed_asset_model_organization_namespace_id).is_none()
                     != (*photographed_asset_model_id).is_none()
@@ -1520,10 +1497,12 @@ pub mod photograph_procedure_templates_model {
             ) = (
                 <Self as diesel_builders::MayGetColumn<
                     photograph_procedure_templates::photographed_asset_model_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     photograph_procedure_templates::photographed_asset_model_organization_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
             ) && (*photographed_asset_model_organization_id).is_none()
                 != (*photographed_asset_model_id).is_none()
             {
@@ -1546,16 +1525,20 @@ pub mod photograph_procedure_templates_model {
             ) = (
                 <Self as diesel_builders::MayGetColumn<
                     photograph_procedure_templates::photographed_asset_slot_namespace_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     photograph_procedure_templates::photographed_asset_slot_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     photograph_procedure_templates::photographed_asset_model_namespace_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     photograph_procedure_templates::photographed_asset_model_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
             ) {
                 if (*photographed_asset_slot_id).is_none()
                     != (*photographed_asset_slot_namespace_id).is_none()
@@ -1821,15 +1804,6 @@ pub mod photograph_procedures_model {
     #[table_model(ancestors(aps_resources::resources, aps_procedure_statuses::procedures))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[diesel(primary_key(namespace_id, id))]
-    #[table_model(
-        foreign_key(
-            (namespace_id, id),
-            (
-                ::aps_procedure_statuses::procedures::namespace_id,
-                ::aps_procedure_statuses::procedures::id
-            )
-        )
-    )]
     #[table_model(
         foreign_key(
             (
@@ -2104,15 +2078,6 @@ pub mod photographs_model {
     ))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[diesel(primary_key(namespace_id, id))]
-    #[table_model(
-        foreign_key(
-            (namespace_id, id),
-            (
-                ::aps_digital_asset_models::digital_assets::namespace_id,
-                ::aps_digital_asset_models::digital_assets::id
-            )
-        )
-    )]
     #[table_model(
         foreign_key(
             (

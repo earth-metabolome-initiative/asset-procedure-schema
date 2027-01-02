@@ -75,10 +75,12 @@ pub struct Resource {
     #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
     organization_id: ::rosetta_uuid::Uuid,
     /// Namespace of the parent resource, absent for organizations.
+    #[table_model(database_default)]
     #[infallible]
     #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
     parent_namespace_id: Option<::rosetta_uuid::Uuid>,
     /// Identifier of the parent resource within the same organization.
+    #[table_model(database_default)]
     #[infallible]
     #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
     parent_id: Option<::rosetta_uuid::Uuid>,
@@ -88,21 +90,25 @@ pub struct Resource {
     parent_kind: Option<::aps_authz_resource_kind::ResourceKind>,
     /// Identity of the user who created an ownable or a fork, absent when an
     /// installation created it alone.
+    #[table_model(database_default)]
     #[infallible]
     #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
     created_by_id: Option<::rosetta_uuid::Uuid>,
     /// Namespace of the installation that created an ownable or a fork, alone
     /// or acting for the user.
+    #[table_model(database_default)]
     #[infallible]
     #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
     created_by_installation_namespace_id: Option<::rosetta_uuid::Uuid>,
     /// Identifier of the installation that created an ownable or a fork, alone
     /// or acting for the user.
+    #[table_model(database_default)]
     #[infallible]
     #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
     created_by_installation_id: Option<::rosetta_uuid::Uuid>,
     /// Time of direct archival, absent when the resource is not directly
     /// archived.
+    #[table_model(database_default)]
     #[infallible]
     #[diesel(sql_type = ::rosetta_utc::diesel_impls::TimestampUTC)]
     archived_at: Option<::rosetta_utc::TimestampUTC>,
@@ -179,10 +185,12 @@ impl ::diesel_builders::ValidateRecord<resources::table>
         if let (Some(parent_namespace_id), Some(parent_id)) = (
             <Self as diesel_builders::MayGetColumn<
                 resources::parent_namespace_id,
-            >>::may_get_column_ref(self),
+            >>::may_get_column_ref(self)
+                .or(Some(&None)),
             <Self as diesel_builders::MayGetColumn<
                 resources::parent_id,
-            >>::may_get_column_ref(self),
+            >>::may_get_column_ref(self)
+                .or(Some(&None)),
         ) && (*parent_namespace_id).is_none() != (*parent_id).is_none()
         {
             return Err(
@@ -210,10 +218,12 @@ impl ::diesel_builders::ValidateRecord<resources::table>
             >>::may_get_column_ref(self),
             <Self as diesel_builders::MayGetColumn<
                 resources::parent_namespace_id,
-            >>::may_get_column_ref(self),
+            >>::may_get_column_ref(self)
+                .or(Some(&None)),
             <Self as diesel_builders::MayGetColumn<
                 resources::parent_id,
-            >>::may_get_column_ref(self),
+            >>::may_get_column_ref(self)
+                .or(Some(&None)),
         )
             && (match (
                 (*parent_namespace_id)
@@ -282,7 +292,8 @@ impl ::diesel_builders::ValidateRecord<resources::table>
         }
         if let (Some(kind), Some(parent_id)) = (
             <Self as diesel_builders::MayGetColumn<resources::kind>>::may_get_column_ref(self),
-            <Self as diesel_builders::MayGetColumn<resources::parent_id>>::may_get_column_ref(self),
+            <Self as diesel_builders::MayGetColumn<resources::parent_id>>::may_get_column_ref(self)
+                .or(Some(&None)),
         ) && (*kind == ::aps_authz_resource_kind::ResourceKind::Organization)
             != (*parent_id).is_none()
         {
@@ -298,10 +309,12 @@ impl ::diesel_builders::ValidateRecord<resources::table>
         ) = (
             <Self as diesel_builders::MayGetColumn<
                 resources::created_by_installation_namespace_id,
-            >>::may_get_column_ref(self),
+            >>::may_get_column_ref(self)
+                .or(Some(&None)),
             <Self as diesel_builders::MayGetColumn<
                 resources::created_by_installation_id,
-            >>::may_get_column_ref(self),
+            >>::may_get_column_ref(self)
+                .or(Some(&None)),
         )
             && (*created_by_installation_namespace_id).is_none()
                 != (*created_by_installation_id).is_none()
@@ -323,10 +336,12 @@ impl ::diesel_builders::ValidateRecord<resources::table>
             >>::may_get_column_ref(self),
             <Self as diesel_builders::MayGetColumn<
                 resources::created_by_id,
-            >>::may_get_column_ref(self),
+            >>::may_get_column_ref(self)
+                .or(Some(&None)),
             <Self as diesel_builders::MayGetColumn<
                 resources::created_by_installation_id,
-            >>::may_get_column_ref(self),
+            >>::may_get_column_ref(self)
+                .or(Some(&None)),
         )
             && ((*kind == ::aps_authz_resource_kind::ResourceKind::Ownable)
                 || (*kind == ::aps_authz_resource_kind::ResourceKind::Fork))

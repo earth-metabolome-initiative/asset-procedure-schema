@@ -192,10 +192,12 @@ pub mod asset_moves_model {
         #[infallible]
         status_id: String,
         /// When the procedure started.
+        #[table_model(database_default)]
         #[diesel(sql_type = ::rosetta_utc::diesel_impls::TimestampUTC)]
         started_at: Option<::rosetta_utc::TimestampUTC>,
         /// When the procedure ended, the time a completed placement's asset
         /// enters its container.
+        #[table_model(database_default)]
         #[diesel(sql_type = ::rosetta_utc::diesel_impls::TimestampUTC)]
         ended_at: Option<::rosetta_utc::TimestampUTC>,
     }
@@ -540,9 +542,11 @@ pub mod asset_uses_model {
         #[infallible]
         status_id: String,
         /// When the procedure started.
+        #[table_model(database_default)]
         #[diesel(sql_type = ::rosetta_utc::diesel_impls::TimestampUTC)]
         started_at: Option<::rosetta_utc::TimestampUTC>,
         /// When the procedure ended.
+        #[table_model(database_default)]
         #[diesel(sql_type = ::rosetta_utc::diesel_impls::TimestampUTC)]
         ended_at: Option<::rosetta_utc::TimestampUTC>,
     }
@@ -746,12 +750,6 @@ pub mod container_compatibility_rules_model {
     #[table_model(record_error = ::validation_errors::ValidationError)]
     #[diesel(belongs_to(aps_table_names::TableName, foreign_key = table_name_id))]
     #[diesel(primary_key(namespace_id, id))]
-    #[table_model(
-        foreign_key(
-            (namespace_id, id),
-            (::aps_resources::resources::namespace_id, ::aps_resources::resources::id)
-        )
-    )]
     #[table_model(
         foreign_key(
             (
@@ -2161,45 +2159,55 @@ pub mod procedure_assets_model {
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         asset_model_organization_id: ::rosetta_uuid::Uuid,
         /// Namespace of `asset_id`.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         asset_namespace_id: Option<::rosetta_uuid::Uuid>,
         /// Tracked asset, NULL when only its model is known.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         asset_id: Option<::rosetta_uuid::Uuid>,
         /// Namespace of `asset_organization_id`.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         asset_organization_namespace_id: Option<::rosetta_uuid::Uuid>,
         /// connetto organization owning the row named by `asset_id`.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         asset_organization_id: Option<::rosetta_uuid::Uuid>,
         /// Namespace of `parent_procedure_asset_id`.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         parent_procedure_asset_namespace_id: Option<::rosetta_uuid::Uuid>,
         /// Parent procedure's binding this row inherits through the step's slot
         /// binding.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         parent_procedure_asset_id: Option<::rosetta_uuid::Uuid>,
         /// Namespace of `parent_procedure_id`.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         parent_procedure_namespace_id: Option<::rosetta_uuid::Uuid>,
         /// Parent of the procedure, set exactly on a row that inherits a parent
         /// binding.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         parent_procedure_id: Option<::rosetta_uuid::Uuid>,
         /// Namespace of `parent_template_id`.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         parent_template_namespace_id: Option<::rosetta_uuid::Uuid>,
         /// Template of the procedure's parent, copied from the procedure on
         /// insert.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         parent_template_id: Option<::rosetta_uuid::Uuid>,
@@ -2270,10 +2278,12 @@ pub mod procedure_assets_model {
             if let (Some(asset_id), Some(asset_organization_namespace_id)) = (
                 <Self as diesel_builders::MayGetColumn<
                     procedure_assets::asset_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     procedure_assets::asset_organization_namespace_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
             ) && (*asset_organization_namespace_id).is_none() != (*asset_id).is_none()
             {
                 return Err(
@@ -2290,10 +2300,12 @@ pub mod procedure_assets_model {
             if let (Some(asset_id), Some(asset_organization_id)) = (
                 <Self as diesel_builders::MayGetColumn<
                     procedure_assets::asset_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     procedure_assets::asset_organization_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
             ) && (*asset_organization_id).is_none() != (*asset_id).is_none()
             {
                 return Err(
@@ -2311,10 +2323,12 @@ pub mod procedure_assets_model {
                 (
                     <Self as diesel_builders::MayGetColumn<
                         procedure_assets::parent_procedure_asset_id,
-                    >>::may_get_column_ref(self),
+                    >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                     <Self as diesel_builders::MayGetColumn<
                         procedure_assets::parent_procedure_id,
-                    >>::may_get_column_ref(self),
+                    >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 )
                 && (*parent_procedure_asset_id).is_none() != (*parent_procedure_id).is_none()
             {
@@ -2330,10 +2344,12 @@ pub mod procedure_assets_model {
             if let (Some(parent_template_namespace_id), Some(parent_template_id)) = (
                 <Self as diesel_builders::MayGetColumn<
                     procedure_assets::parent_template_namespace_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     procedure_assets::parent_template_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
             )
                 && (*parent_template_namespace_id).is_none()
                     != (*parent_template_id).is_none()
@@ -2352,10 +2368,12 @@ pub mod procedure_assets_model {
             if let (Some(asset_namespace_id), Some(asset_id)) = (
                 <Self as diesel_builders::MayGetColumn<
                     procedure_assets::asset_namespace_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     procedure_assets::asset_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
             ) && (*asset_namespace_id).is_none() != (*asset_id).is_none()
             {
                 return Err(
@@ -2372,10 +2390,12 @@ pub mod procedure_assets_model {
             if let (Some(parent_procedure_asset_namespace_id), Some(parent_procedure_asset_id)) = (
                 <Self as diesel_builders::MayGetColumn<
                     procedure_assets::parent_procedure_asset_namespace_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     procedure_assets::parent_procedure_asset_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
             ) && (*parent_procedure_asset_namespace_id).is_none()
                 != (*parent_procedure_asset_id).is_none()
             {
@@ -2392,10 +2412,12 @@ pub mod procedure_assets_model {
                 (
                     <Self as diesel_builders::MayGetColumn<
                         procedure_assets::parent_procedure_namespace_id,
-                    >>::may_get_column_ref(self),
+                    >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                     <Self as diesel_builders::MayGetColumn<
                         procedure_assets::parent_procedure_id,
-                    >>::may_get_column_ref(self),
+                    >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 )
                 && (*parent_procedure_namespace_id).is_none() != (*parent_procedure_id).is_none()
             {

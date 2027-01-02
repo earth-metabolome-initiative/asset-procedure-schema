@@ -25,15 +25,6 @@ pub mod ball_mill_machine_models_model {
     ))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[diesel(primary_key(namespace_id, id))]
-    #[table_model(
-        foreign_key(
-            (namespace_id, id),
-            (
-                ::aps_physical_asset_models::physical_asset_models::namespace_id,
-                ::aps_physical_asset_models::physical_asset_models::id
-            )
-        )
-    )]
     #[table_model(default(
         aps_resources::resources::kind,
         ::aps_authz_resource_kind::ResourceKind::Ownable
@@ -345,15 +336,6 @@ pub mod ball_mill_machines_model {
     #[diesel(primary_key(namespace_id, id))]
     #[table_model(
         foreign_key(
-            (namespace_id, id),
-            (
-                ::aps_physical_assets::physical_assets::namespace_id,
-                ::aps_physical_assets::physical_assets::id
-            )
-        )
-    )]
-    #[table_model(
-        foreign_key(
             (
                 commercial_ball_mill_machine_lot_namespace_id,
                 commercial_ball_mill_machine_lot_id,
@@ -631,15 +613,6 @@ pub mod ball_mill_procedure_templates_model {
     ))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[diesel(primary_key(namespace_id, id))]
-    #[table_model(
-        foreign_key(
-            (namespace_id, id),
-            (
-                ::aps_procedure_templates::procedure_templates::namespace_id,
-                ::aps_procedure_templates::procedure_templates::id
-            )
-        )
-    )]
     #[table_model(
         foreign_key(
             (
@@ -1461,15 +1434,6 @@ pub mod ball_mill_procedures_model {
     #[diesel(primary_key(namespace_id, id))]
     #[table_model(
         foreign_key(
-            (namespace_id, id),
-            (
-                ::aps_procedure_statuses::procedures::namespace_id,
-                ::aps_procedure_statuses::procedures::id
-            )
-        )
-    )]
-    #[table_model(
-        foreign_key(
             (
                 ball_mill_procedure_template_namespace_id,
                 ball_mill_procedure_template_id,
@@ -1551,8 +1515,10 @@ pub mod ball_mill_procedures_model {
         #[infallible]
         status_id: String,
         /// Measured temperature k.
+        #[table_model(database_default)]
         temperature_k: Option<f64>,
         /// Measured frequency hz.
+        #[table_model(database_default)]
         frequency_hz: Option<f64>,
         /// Archive state inherited from this resource.
         #[same_as(aps_procedure_statuses::procedures::archived)]
@@ -1632,7 +1598,8 @@ pub mod ball_mill_procedures_model {
                 >>::may_get_column_ref(self),
                 <Self as diesel_builders::MayGetColumn<
                     ball_mill_procedures::temperature_k,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
             ) && !((status_id.as_str() != "completed") || (*temperature_k).is_some())
             {
                 return Err(
@@ -1652,7 +1619,8 @@ pub mod ball_mill_procedures_model {
                 >>::may_get_column_ref(self),
                 <Self as diesel_builders::MayGetColumn<
                     ball_mill_procedures::frequency_hz,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
             ) && !((status_id.as_str() != "completed") || (*frequency_hz).is_some())
             {
                 return Err(
@@ -1862,15 +1830,6 @@ pub mod bead_models_model {
     ))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[diesel(primary_key(namespace_id, id))]
-    #[table_model(
-        foreign_key(
-            (namespace_id, id),
-            (
-                ::aps_physical_asset_models::physical_asset_models::namespace_id,
-                ::aps_physical_asset_models::physical_asset_models::id
-            )
-        )
-    )]
     #[table_model(default(
         aps_resources::resources::kind,
         ::aps_authz_resource_kind::ResourceKind::Ownable
@@ -2190,24 +2149,6 @@ pub mod commercial_ball_mill_machine_lots_model {
     ))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[diesel(primary_key(namespace_id, id))]
-    #[table_model(
-        foreign_key(
-            (namespace_id, id),
-            (
-                ::aps_ball_mill_machine_models::ball_mill_machine_models::namespace_id,
-                ::aps_ball_mill_machine_models::ball_mill_machine_models::id
-            )
-        )
-    )]
-    #[table_model(
-        foreign_key(
-            (namespace_id, id),
-            (
-                ::aps_commercial_product_lots::commercial_product_lots::namespace_id,
-                ::aps_commercial_product_lots::commercial_product_lots::id
-            )
-        )
-    )]
     #[table_model(
         foreign_key(
             (
@@ -2679,24 +2620,6 @@ pub mod commercial_ball_mill_machine_models_model {
     ))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[diesel(primary_key(namespace_id, id))]
-    #[table_model(
-        foreign_key(
-            (namespace_id, id),
-            (
-                ::aps_ball_mill_machine_models::ball_mill_machine_models::namespace_id,
-                ::aps_ball_mill_machine_models::ball_mill_machine_models::id
-            )
-        )
-    )]
-    #[table_model(
-        foreign_key(
-            (namespace_id, id),
-            (
-                ::aps_marker_models::commercial_products::namespace_id,
-                ::aps_marker_models::commercial_products::id
-            )
-        )
-    )]
     #[table_model(
         foreign_key(
             (

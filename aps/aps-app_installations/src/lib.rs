@@ -62,11 +62,13 @@ pub mod agent_consents_model {
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_id: ::rosetta_uuid::Uuid,
         /// Consent expiration time, absent for indefinite consent.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_utc::diesel_impls::TimestampUTC)]
         expires_at: Option<::rosetta_utc::TimestampUTC>,
         /// Optional percentage of the user's agent allowance allocated to this
         /// installation.
+        #[table_model(database_default)]
         allowance_percent: Option<i32>,
     }
     impl ::diesel_builders::ValidateColumn<agent_consents::allowance_percent>
@@ -1046,16 +1048,19 @@ pub mod edit_claims_model {
         #[diesel(sql_type = ::aps_authz_resource_kind::sql_types::ResourceKind)]
         resource_kind: ::aps_authz_resource_kind::ResourceKind,
         /// User editing, absent for an installation acting on its own.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         user_id: Option<::rosetta_uuid::Uuid>,
         /// Namespace of the installation editing, absent for a user without an
         /// app.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         installation_namespace_id: Option<::rosetta_uuid::Uuid>,
         /// Identifier of the installation editing, absent for a user without an
         /// app.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         installation_id: Option<::rosetta_uuid::Uuid>,
@@ -1110,10 +1115,12 @@ pub mod edit_claims_model {
             if let (Some(installation_namespace_id), Some(installation_id)) = (
                 <Self as diesel_builders::MayGetColumn<
                     edit_claims::installation_namespace_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     edit_claims::installation_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
             ) && (*installation_namespace_id).is_none() != (*installation_id).is_none()
             {
                 return Err(
@@ -1130,10 +1137,12 @@ pub mod edit_claims_model {
             if let (Some(user_id), Some(installation_id)) = (
                 <Self as diesel_builders::MayGetColumn<
                     edit_claims::user_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     edit_claims::installation_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
             ) && !((*user_id).is_some() || (*installation_id).is_some())
             {
                 return Err(
@@ -1324,16 +1333,19 @@ pub mod field_claims_model {
         #[diesel(sql_type = ::aps_authz_resource_kind::sql_types::ResourceKind)]
         resource_kind: ::aps_authz_resource_kind::ResourceKind,
         /// User editing, absent for an installation acting on its own.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         user_id: Option<::rosetta_uuid::Uuid>,
         /// Namespace of the installation editing, absent for a user without an
         /// app.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         installation_namespace_id: Option<::rosetta_uuid::Uuid>,
         /// Identifier of the installation editing, absent for a user without an
         /// app.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         installation_id: Option<::rosetta_uuid::Uuid>,
@@ -1472,10 +1484,12 @@ pub mod field_claims_model {
             if let (Some(installation_namespace_id), Some(installation_id)) = (
                 <Self as diesel_builders::MayGetColumn<
                     field_claims::installation_namespace_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     field_claims::installation_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
             ) && (*installation_namespace_id).is_none() != (*installation_id).is_none()
             {
                 return Err(
@@ -1492,10 +1506,12 @@ pub mod field_claims_model {
             if let (Some(user_id), Some(installation_id)) = (
                 <Self as diesel_builders::MayGetColumn<
                     field_claims::user_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     field_claims::installation_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
             ) && !((*user_id).is_some() || (*installation_id).is_some())
             {
                 return Err(
@@ -1699,6 +1715,7 @@ pub mod installation_blocks_model {
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         installation_id: ::rosetta_uuid::Uuid,
         /// Installation block expiration time, absent for an indefinite block.
+        #[table_model(database_default)]
         #[diesel(sql_type = ::rosetta_utc::diesel_impls::TimestampUTC)]
         expires_at: Option<::rosetta_utc::TimestampUTC>,
     }
@@ -2040,9 +2057,9 @@ pub mod installation_permissions_model {
             kind: &::aps_authz_resource_kind::ResourceKind,
         ) -> Result<(), Self::Error> {
             use diesel::Column;
-            if !((((*kind == ::aps_authz_resource_kind::ResourceKind::Organization)
-                || (*kind == ::aps_authz_resource_kind::ResourceKind::Folder))
-                || (*kind == ::aps_authz_resource_kind::ResourceKind::Project))
+            if !((*kind == ::aps_authz_resource_kind::ResourceKind::Organization)
+                || (*kind == ::aps_authz_resource_kind::ResourceKind::Folder)
+                || (*kind == ::aps_authz_resource_kind::ResourceKind::Project)
                 || (*kind == ::aps_authz_resource_kind::ResourceKind::Ownable))
             {
                 return Err(

@@ -32,58 +32,73 @@ pub struct AccountEvent {
     #[diesel(sql_type = ::aps_authz_account_operation::sql_types::AccountOperation)]
     operation: ::aps_authz_account_operation::AccountOperation,
     /// Login session associated with the event, if present.
+    #[table_model(database_default)]
     #[infallible]
     #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
     session_id: Option<::rosetta_uuid::Uuid>,
     /// User associated with the event, mutually exclusive with an app or
     /// installation.
+    #[table_model(database_default)]
     #[infallible]
     #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
     user_id: Option<::rosetta_uuid::Uuid>,
     /// Namespace of the app associated with the event.
+    #[table_model(database_default)]
     #[infallible]
     #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
     app_namespace_id: Option<::rosetta_uuid::Uuid>,
     /// Identifier of the app within its recorded namespace.
+    #[table_model(database_default)]
     #[infallible]
     #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
     app_id: Option<::rosetta_uuid::Uuid>,
     /// Namespace of the installation associated with the event.
+    #[table_model(database_default)]
     #[infallible]
     #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
     installation_namespace_id: Option<::rosetta_uuid::Uuid>,
     /// Identifier of the installation within its recorded namespace.
+    #[table_model(database_default)]
     #[infallible]
     #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
     installation_id: Option<::rosetta_uuid::Uuid>,
     /// Operator identifier supplied for the audited action, if present.
+    #[table_model(database_default)]
     #[infallible]
     #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
     operator_id: Option<::rosetta_uuid::Uuid>,
     /// Name of the affected table, required when a row identifier is recorded.
+    #[table_model(database_default)]
     table_name: Option<String>,
     /// Namespace of the affected row, when the row has a namespace.
+    #[table_model(database_default)]
     #[infallible]
     #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
     row_namespace_id: Option<::rosetta_uuid::Uuid>,
     /// Identifier of the affected row in the named table.
+    #[table_model(database_default)]
     #[infallible]
     #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
     row_id: Option<::rosetta_uuid::Uuid>,
     /// Namespace of the subject associated with the event.
+    #[table_model(database_default)]
     #[infallible]
     #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
     subject_namespace_id: Option<::rosetta_uuid::Uuid>,
     /// Identifier of the subject within its recorded namespace.
+    #[table_model(database_default)]
     #[infallible]
     #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
     subject_id: Option<::rosetta_uuid::Uuid>,
     /// Login provider name attached to the event, if present.
+    #[table_model(database_default)]
     provider: Option<String>,
     /// HTTPS login issuer address attached to the event, if present.
+    #[table_model(database_default)]
     issuer: Option<String>,
     /// Why the event happened, a nonempty label of at most 255 characters, if
     /// present.
+    #[table_model(database_default)]
     reason: Option<String>,
 }
 impl ::diesel_builders::ValidateColumn<account_events::table_name>
@@ -206,10 +221,12 @@ impl ::diesel_builders::ValidateRecord<account_events::table>
         if let (Some(app_namespace_id), Some(app_id)) = (
             <Self as diesel_builders::MayGetColumn<
                 account_events::app_namespace_id,
-            >>::may_get_column_ref(self),
+            >>::may_get_column_ref(self)
+                .or(Some(&None)),
             <Self as diesel_builders::MayGetColumn<
                 account_events::app_id,
-            >>::may_get_column_ref(self),
+            >>::may_get_column_ref(self)
+                .or(Some(&None)),
         ) && (*app_namespace_id).is_none() != (*app_id).is_none()
         {
             return Err(
@@ -226,10 +243,12 @@ impl ::diesel_builders::ValidateRecord<account_events::table>
         if let (Some(installation_namespace_id), Some(installation_id)) = (
             <Self as diesel_builders::MayGetColumn<
                 account_events::installation_namespace_id,
-            >>::may_get_column_ref(self),
+            >>::may_get_column_ref(self)
+                .or(Some(&None)),
             <Self as diesel_builders::MayGetColumn<
                 account_events::installation_id,
-            >>::may_get_column_ref(self),
+            >>::may_get_column_ref(self)
+                .or(Some(&None)),
         ) && (*installation_namespace_id).is_none() != (*installation_id).is_none()
         {
             return Err(
@@ -246,10 +265,12 @@ impl ::diesel_builders::ValidateRecord<account_events::table>
         if let (Some(user_id), Some(app_id)) = (
             <Self as diesel_builders::MayGetColumn<account_events::user_id>>::may_get_column_ref(
                 self,
-            ),
+            )
+            .or(Some(&None)),
             <Self as diesel_builders::MayGetColumn<account_events::app_id>>::may_get_column_ref(
                 self,
-            ),
+            )
+            .or(Some(&None)),
         ) && !((*user_id).is_none() || (*app_id).is_none())
         {
             return Err(::validation_errors::ValidationError::check_violated(
@@ -261,10 +282,12 @@ impl ::diesel_builders::ValidateRecord<account_events::table>
         if let (Some(user_id), Some(installation_id)) = (
             <Self as diesel_builders::MayGetColumn<
                 account_events::user_id,
-            >>::may_get_column_ref(self),
+            >>::may_get_column_ref(self)
+                .or(Some(&None)),
             <Self as diesel_builders::MayGetColumn<
                 account_events::installation_id,
-            >>::may_get_column_ref(self),
+            >>::may_get_column_ref(self)
+                .or(Some(&None)),
         ) && !((*user_id).is_none() || (*installation_id).is_none())
         {
             return Err(
@@ -281,10 +304,12 @@ impl ::diesel_builders::ValidateRecord<account_events::table>
         if let (Some(app_id), Some(installation_id)) = (
             <Self as diesel_builders::MayGetColumn<
                 account_events::app_id,
-            >>::may_get_column_ref(self),
+            >>::may_get_column_ref(self)
+                .or(Some(&None)),
             <Self as diesel_builders::MayGetColumn<
                 account_events::installation_id,
-            >>::may_get_column_ref(self),
+            >>::may_get_column_ref(self)
+                .or(Some(&None)),
         ) && !((*app_id).is_none() || (*installation_id).is_none())
         {
             return Err(
@@ -301,10 +326,12 @@ impl ::diesel_builders::ValidateRecord<account_events::table>
         if let (Some(row_namespace_id), Some(row_id)) = (
             <Self as diesel_builders::MayGetColumn<
                 account_events::row_namespace_id,
-            >>::may_get_column_ref(self),
+            >>::may_get_column_ref(self)
+                .or(Some(&None)),
             <Self as diesel_builders::MayGetColumn<
                 account_events::row_id,
-            >>::may_get_column_ref(self),
+            >>::may_get_column_ref(self)
+                .or(Some(&None)),
         ) && !((*row_namespace_id).is_none() || (*row_id).is_some())
         {
             return Err(
@@ -321,10 +348,12 @@ impl ::diesel_builders::ValidateRecord<account_events::table>
         if let (Some(subject_namespace_id), Some(subject_id)) = (
             <Self as diesel_builders::MayGetColumn<
                 account_events::subject_namespace_id,
-            >>::may_get_column_ref(self),
+            >>::may_get_column_ref(self)
+                .or(Some(&None)),
             <Self as diesel_builders::MayGetColumn<
                 account_events::subject_id,
-            >>::may_get_column_ref(self),
+            >>::may_get_column_ref(self)
+                .or(Some(&None)),
         ) && (*subject_namespace_id).is_none() != (*subject_id).is_none()
         {
             return Err(
@@ -339,19 +368,26 @@ impl ::diesel_builders::ValidateRecord<account_events::table>
             );
         }
         if let (Some(table_name), Some(row_id)) = (
-            <Self as diesel_builders::MayGetColumn<account_events::table_name>>::may_get_column_ref(
-                self,
-            ),
-            <Self as diesel_builders::MayGetColumn<account_events::row_id>>::may_get_column_ref(
-                self,
-            ),
+            <Self as diesel_builders::MayGetColumn<
+                account_events::table_name,
+            >>::may_get_column_ref(self)
+                .or(Some(&None)),
+            <Self as diesel_builders::MayGetColumn<
+                account_events::row_id,
+            >>::may_get_column_ref(self)
+                .or(Some(&None)),
         ) && !((*row_id).is_none() || table_name.as_deref().is_some())
         {
-            return Err(::validation_errors::ValidationError::check_violated(
-                <crate::account_events::table as ::diesel_builders::TableExt>::TABLE_NAME,
-                &[crate::account_events::row_id::NAME, crate::account_events::table_name::NAME],
-                "(row_id IS NULL) OR (table_name IS NOT NULL)",
-            ));
+            return Err(
+                ::validation_errors::ValidationError::check_violated(
+                    <crate::account_events::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                    &[
+                        crate::account_events::row_id::NAME,
+                        crate::account_events::table_name::NAME,
+                    ],
+                    "(row_id IS NULL) OR (table_name IS NOT NULL)",
+                ),
+            );
         }
         Ok(())
     }

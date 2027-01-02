@@ -25,15 +25,6 @@ pub mod camera_models_model {
     ))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[diesel(primary_key(namespace_id, id))]
-    #[table_model(
-        foreign_key(
-            (namespace_id, id),
-            (
-                ::aps_physical_asset_models::physical_asset_models::namespace_id,
-                ::aps_physical_asset_models::physical_asset_models::id
-            )
-        )
-    )]
     #[table_model(default(
         aps_resources::resources::kind,
         ::aps_authz_resource_kind::ResourceKind::Ownable
@@ -349,24 +340,6 @@ pub mod commercial_camera_lots_model {
     ))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[diesel(primary_key(namespace_id, id))]
-    #[table_model(
-        foreign_key(
-            (namespace_id, id),
-            (
-                ::aps_camera_models::camera_models::namespace_id,
-                ::aps_camera_models::camera_models::id
-            )
-        )
-    )]
-    #[table_model(
-        foreign_key(
-            (namespace_id, id),
-            (
-                ::aps_commercial_product_lots::commercial_product_lots::namespace_id,
-                ::aps_commercial_product_lots::commercial_product_lots::id
-            )
-        )
-    )]
     #[table_model(
         foreign_key(
             (
@@ -827,24 +800,6 @@ pub mod commercial_camera_models_model {
     #[diesel(primary_key(namespace_id, id))]
     #[table_model(
         foreign_key(
-            (namespace_id, id),
-            (
-                ::aps_camera_models::camera_models::namespace_id,
-                ::aps_camera_models::camera_models::id
-            )
-        )
-    )]
-    #[table_model(
-        foreign_key(
-            (namespace_id, id),
-            (
-                ::aps_marker_models::commercial_products::namespace_id,
-                ::aps_marker_models::commercial_products::id
-            )
-        )
-    )]
-    #[table_model(
-        foreign_key(
             (
                 camera_model_namespace_id,
                 camera_model_id,
@@ -1287,24 +1242,6 @@ pub mod commercial_geopositioning_device_lots_model {
     ))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[diesel(primary_key(namespace_id, id))]
-    #[table_model(
-        foreign_key(
-            (namespace_id, id),
-            (
-                ::aps_commercial_product_lots::commercial_product_lots::namespace_id,
-                ::aps_commercial_product_lots::commercial_product_lots::id
-            )
-        )
-    )]
-    #[table_model(
-        foreign_key(
-            (namespace_id, id),
-            (
-                ::aps_geolocation_methods::geopositioning_device_models::namespace_id,
-                ::aps_geolocation_methods::geopositioning_device_models::id
-            )
-        )
-    )]
     #[table_model(
         foreign_key(
             (
@@ -1782,24 +1719,6 @@ pub mod commercial_geopositioning_device_models_model {
     #[diesel(primary_key(namespace_id, id))]
     #[table_model(
         foreign_key(
-            (namespace_id, id),
-            (
-                ::aps_marker_models::commercial_products::namespace_id,
-                ::aps_marker_models::commercial_products::id
-            )
-        )
-    )]
-    #[table_model(
-        foreign_key(
-            (namespace_id, id),
-            (
-                ::aps_geolocation_methods::geopositioning_device_models::namespace_id,
-                ::aps_geolocation_methods::geopositioning_device_models::id
-            )
-        )
-    )]
-    #[table_model(
-        foreign_key(
             (
                 geopositioning_device_model_namespace_id,
                 geopositioning_device_model_id,
@@ -2259,24 +2178,6 @@ pub mod commercial_phone_device_lots_model {
     ))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[diesel(primary_key(namespace_id, id))]
-    #[table_model(
-        foreign_key(
-            (namespace_id, id),
-            (
-                ::aps_camera_models::commercial_camera_lots::namespace_id,
-                ::aps_camera_models::commercial_camera_lots::id
-            )
-        )
-    )]
-    #[table_model(
-        foreign_key(
-            (namespace_id, id),
-            (
-                ::aps_camera_models::commercial_geopositioning_device_lots::namespace_id,
-                ::aps_camera_models::commercial_geopositioning_device_lots::id
-            )
-        )
-    )]
     #[table_model(default(
         aps_resources::resources::kind,
         ::aps_authz_resource_kind::ResourceKind::Ownable
@@ -2792,24 +2693,6 @@ pub mod commercial_phone_device_models_model {
     ))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[diesel(primary_key(namespace_id, id))]
-    #[table_model(
-        foreign_key(
-            (namespace_id, id),
-            (
-                ::aps_camera_models::commercial_camera_models::namespace_id,
-                ::aps_camera_models::commercial_camera_models::id
-            )
-        )
-    )]
-    #[table_model(
-        foreign_key(
-            (namespace_id, id),
-            (
-                ::aps_camera_models::commercial_geopositioning_device_models::namespace_id,
-                ::aps_camera_models::commercial_geopositioning_device_models::id
-            )
-        )
-    )]
     #[table_model(default(
         aps_resources::resources::kind,
         ::aps_authz_resource_kind::ResourceKind::Ownable
@@ -3312,24 +3195,6 @@ pub mod phone_device_models_model {
     ))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[diesel(primary_key(namespace_id, id))]
-    #[table_model(
-        foreign_key(
-            (namespace_id, id),
-            (
-                ::aps_camera_models::camera_models::namespace_id,
-                ::aps_camera_models::camera_models::id
-            )
-        )
-    )]
-    #[table_model(
-        foreign_key(
-            (namespace_id, id),
-            (
-                ::aps_geolocation_methods::geopositioning_device_models::namespace_id,
-                ::aps_geolocation_methods::geopositioning_device_models::id
-            )
-        )
-    )]
     #[table_model(default(
         aps_resources::resources::kind,
         ::aps_authz_resource_kind::ResourceKind::Ownable

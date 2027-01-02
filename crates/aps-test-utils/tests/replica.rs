@@ -6489,6 +6489,8 @@ struct NewValue {
     clock_checked: Option<bool>,
     reading: Reading,
     asset: Option<Uuid>,
+    /// Pass of the repeated step a derived value covers.
+    pass: i64,
 }
 
 /// Who records the values of a run, and where the template of the run lies.
@@ -6521,7 +6523,16 @@ fn new_value(
             value_declarations::clock_checked,
         ))
         .first(connection)?;
-    Ok(NewValue { kind, storage, role, maximum_length, clock_checked, reading, asset: None })
+    Ok(NewValue {
+        kind,
+        storage,
+        role,
+        maximum_length,
+        clock_checked,
+        reading,
+        asset: None,
+        pass: 1,
+    })
 }
 
 fn insert_value(
@@ -6625,6 +6636,7 @@ fn record_by(
             procedure_values::procedure_template_id.eq(run.template),
             procedure_values::variable_namespace_id.eq(declarer),
             procedure_values::variable_id.eq(variable),
+            procedure_values::iteration.eq(new.pass),
             procedure_values::version.eq(version),
             procedure_values::recorded_by_id.eq(recorder.user),
             procedure_values::recorded_by_installation_namespace_id
@@ -14462,4 +14474,383 @@ fn a_value_no_person_records_asks_for_no_blinding() {
             .expect("values of the run"),
         [held]
     );
+}
+
+diesel::table! {
+    /// What each variable of a run holds, as the view `procedure_readings`
+    /// tells.
+    procedure_readings (procedure_id, variable_id) {
+        procedure_id -> rosetta_uuid::diesel_impls::Uuid,
+        variable_id -> rosetta_uuid::diesel_impls::Uuid,
+        float_value -> Nullable<Double>,
+    }
+}
+
+const UNFOLLOWED: &str = "Derived value differs from its current inputs";
+
+/// A run that rinses three tubes and weighs each in passes, with the mean of
+/// their masses, which instructs how much to pour.
+struct MeanRun {
+    replica: Replica,
+    tenant: Tenant,
+    run: Run,
+    /// The variable of the tubes.
+    all: Uuid,
+    batch: Uuid,
+    tubes: Vec<Uuid>,
+    rinse: Weighing,
+    weigh: Weighing,
+    /// Rinsing and weighing.
+    steps: [Uuid; 2],
+    mean: Uuid,
+    poured: Uuid,
+}
+
+impl MeanRun {
+    fn new() -> Self {
+        let (mut replica, tenant, model) = lookup_replica();
+        let (template, all, rinse, weigh, steps, [mean, poured], tubes) = replica
+            .deliver(|connection| {
+                let rinse = insert_weighing(connection, &tenant, model, "rinse", true)?;
+                let weigh = insert_weighing(connection, &tenant, model, "weigh", false)?;
+                let parent = insert_template(connection, &tenant, "weigh the tubes")?;
+                let all = insert_asset_variable(connection, &tenant, parent, model, "tubes", true)?;
+                let (quantity, code, _) = MILLIGRAMS;
+                let [mass, mean, poured] =
+                    [("mass", "local", "mg"), ("mean", "local", "g"), ("poured", "input", "mg")]
+                        .map(|(name, direction, unit)| {
+                            let unit = (quantity, code, unit);
+                            insert_number_variable(
+                                connection, &tenant, parent, name, direction, unit,
+                            )
+                        });
+                let [mass, mean, poured] = [mass?, mean?, poured?];
+                set_optional_value(connection, &tenant, parent, poured, true, Some(7.0))?;
+                insert_derivation(connection, &tenant, parent, mean, "mean_of", &[mass])?;
+                update(
+                    procedure_template_derived_variables::table
+                        .filter(procedure_template_derived_variables::variable_id.eq(mean)),
+                )
+                .set((
+                    procedure_template_derived_variables::instructs_variable_namespace_id
+                        .eq(tenant.namespace()),
+                    procedure_template_derived_variables::instructs_variable_id.eq(poured),
+                ))
+                .execute(connection)?;
+                let mut call = |child: &Weighing, position, bindings: &[(Uuid, Uuid)]| {
+                    let child = child.template;
+                    insert_call(connection, &tenant, parent, child, position, Some(all), bindings)
+                };
+                let steps = [
+                    call(&rinse, 0, &[(rinse.tube, all)])?,
+                    call(&weigh, 1, &[(weigh.tube, all), (weigh.mass, mass)])?,
+                ];
+                insert_edge(connection, &tenant, parent, (steps[0], 0), (steps[1], 1))?;
+                for (step, repeated) in steps.into_iter().zip([false, true]) {
+                    update(
+                        procedure_template_steps::table
+                            .filter(procedure_template_steps::id.eq(step)),
+                    )
+                    .set((
+                        procedure_template_steps::repeated.eq(repeated),
+                        procedure_template_steps::waits_for_batch.eq(false),
+                    ))
+                    .execute(connection)?;
+                }
+                insert_failure_default(connection, &tenant, parent)?;
+                publish_template(connection, &tenant, parent)?;
+                let tubes = (1..=4)
+                    .map(|number| {
+                        insert_asset(connection, &tenant, model, &format!("tube {number}"))
+                    })
+                    .collect::<QueryResult<Vec<_>>>()?;
+                Ok((parent, all, rinse, weigh, steps, [mean, poured], tubes))
+            })
+            .expect("protocol with a mean");
+        let (run, batch) = start_mean_run(&mut replica, &tenant, template, all, &tubes);
+        Self { replica, tenant, run, all, batch, tubes, rinse, weigh, steps, mean, poured }
+    }
+
+    /// Starts another run over the first three tubes.
+    fn start(&mut self) {
+        let Self { replica, tenant, run, all, tubes, .. } = self;
+        (self.run, self.batch) = start_mean_run(replica, tenant, run.template, *all, tubes);
+    }
+
+    fn rinse_all(&mut self) {
+        for tube in 0..3 {
+            let rinsing = self.open(0, self.rinse.template, tube, 1);
+            self.close(rinsing, "completed", None);
+        }
+    }
+
+    fn open(&mut self, step: usize, template: Uuid, tube: usize, pass: i64) -> Run {
+        let Self { replica, tenant, run, batch, tubes, steps, .. } = self;
+        let caller = Some((*run, steps[step]));
+        let sample = Some((*batch, tubes[tube]));
+        replica
+            .write(|connection| {
+                insert_run_over(connection, tenant, template, caller, sample, pass, "in_progress")
+            })
+            .expect("run over a tube")
+    }
+
+    fn close(&mut self, run: Run, status: &str, note: Option<&str>) {
+        let key = (self.tenant.namespace(), run.id);
+        self.replica
+            .write(|connection| {
+                update(aps::procedures::table.find(key))
+                    .set((
+                        aps::procedures::status_id.eq(status),
+                        aps::procedures::ended_at.eq(TimestampUTC::now()),
+                        aps::procedures::note.eq(note),
+                    ))
+                    .execute(connection)
+            })
+            .expect("run that ends");
+    }
+
+    /// Weighs `tube` at `pass`.
+    fn weigh(&mut self, tube: usize, pass: i64, reading: f64) -> Run {
+        let weighing = self.open(1, self.weigh.template, tube, pass);
+        let Self { replica, tenant, weigh, .. } = self;
+        replica
+            .write(|connection| record_number(connection, tenant, weighing, weigh.mass, 1, reading))
+            .expect("mass");
+        self.close(weighing, "completed", None);
+        weighing
+    }
+
+    /// Decides on `tube` at `pass` of the weighing.
+    fn decide(&mut self, tube: usize, pass: i64, outcome: Outcome<'_>) -> Uuid {
+        let Self { replica, tenant, run, batch, tubes, steps, .. } = self;
+        let sample = (tubes[tube], pass, 1);
+        replica
+            .write(|connection| {
+                insert_decision(connection, tenant, (*run, steps[1]), *batch, sample, outcome, None)
+            })
+            .expect("decision on a tube")
+    }
+
+    /// Stores the mean of `pass`.
+    fn store(&mut self, pass: i64, mean: f64) -> Uuid {
+        let Self { replica, tenant, run, mean: variable, .. } = self;
+        replica
+            .write(|connection| record_mean(connection, tenant, *run, *variable, (pass, 1), mean))
+            .expect("mean")
+    }
+
+    /// Completes the run, with `mean` as the `version` it stores first.
+    fn complete(&mut self, mean: Option<(i32, f64)>) -> QueryResult<usize> {
+        let Self { replica, tenant, run, mean: variable, .. } = self;
+        replica.write(|connection| {
+            if let Some((version, mean)) = mean {
+                record_mean(connection, tenant, *run, *variable, (1, version), mean)?;
+                if version > 1 {
+                    insert_correction(connection, tenant, *run, *variable, version, false)?;
+                }
+            }
+            complete_run(connection, tenant, *run)
+        })
+    }
+
+    /// The mean the run reads.
+    fn mean(&mut self) -> Option<f64> {
+        procedure_readings::table
+            .filter(procedure_readings::procedure_id.eq(self.run.id))
+            .filter(procedure_readings::variable_id.eq(self.mean))
+            .select(procedure_readings::float_value)
+            .load::<Option<f64>>(self.replica.connection())
+            .expect("readings")
+            .into_iter()
+            .flatten()
+            .next()
+    }
+}
+
+/// Starts a run of `template` whose variable `all` holds the first three of
+/// `tubes`.
+fn start_mean_run(
+    replica: &mut Replica,
+    tenant: &Tenant,
+    template: Uuid,
+    all: Uuid,
+    tubes: &[Uuid],
+) -> (Run, Uuid) {
+    replica
+        .deliver(|connection| {
+            let run = insert_run(connection, tenant, template, None)?;
+            let new = new_value(connection, tenant, template, all, Reading::default())?;
+            let batch = record_value(connection, tenant, run, all, 1, &new)?;
+            for (tube, position) in tubes[..3].iter().zip(1..) {
+                insert_element(connection, tenant, (run, batch), Some(*tube), position)?;
+            }
+            Ok((run, batch))
+        })
+        .expect("run over three tubes")
+}
+
+/// Records `mean` as the `version` of `variable` for `pass` of `run`.
+fn record_mean(
+    connection: &mut SqliteConnection,
+    tenant: &Tenant,
+    run: Run,
+    variable: Uuid,
+    (pass, version): (i64, i32),
+    mean: f64,
+) -> QueryResult<Uuid> {
+    let reading = Reading { float: Some(mean), ..Reading::default() };
+    let mut new = new_value(connection, tenant, run.template, variable, reading)?;
+    new.pass = pass;
+    record_value(connection, tenant, run, variable, version, &new)
+}
+
+/// The mean is stored ahead of its readings, and the run reads it once every
+/// tube has its mass.
+///
+/// Rows T331, T598, T599, T600, T601, T602, T603 and T604.
+#[test]
+fn a_mean_waits_for_every_tube() {
+    let mut run = MeanRun::new();
+    run.store(1, 20.0);
+    assert_eq!(run.mean(), None, "no tube is rinsed");
+    run.rinse_all();
+    assert_eq!(run.mean(), None, "no tube is weighed");
+    run.weigh(0, 1, 10.0);
+    run.weigh(1, 1, 20.0);
+    assert_eq!(run.mean(), None, "the third tube waits");
+    let open = run.open(1, run.weigh.template, 2, 1);
+    assert_eq!(run.mean(), None, "the third tube is being weighed");
+    run.close(open, "aborted", Some("The balance drifted."));
+    assert_eq!(run.mean(), None, "the third weighing was aborted");
+    run.weigh(2, 1, 30.0);
+    assert_eq!(run.mean(), Some(20.0), "every tube is weighed");
+    for tube in [1, 2] {
+        run.decide(tube, 1, Outcome::Loop("done", None, None));
+    }
+    assert_eq!(run.mean(), Some(20.0), "two tubes are done");
+    run.decide(0, 1, Outcome::Loop("again", None, None));
+    assert_eq!(run.mean(), None, "the first tube goes again");
+    run.weigh(0, 2, 4.0);
+    run.store(2, 18.0);
+    assert_eq!(run.mean(), Some(18.0), "the second pass has its mean");
+}
+
+/// Rows T469, T605 and T606.
+#[test]
+fn a_mean_leaves_out_the_tube_without_a_mass() {
+    let mut run = MeanRun::new();
+    for outcome in [
+        Outcome::Skip(Some("The balance broke.")),
+        Outcome::Failure(true, None, Some("The tube broke.")),
+    ] {
+        run.start();
+        run.rinse_all();
+        run.weigh(0, 1, 10.0);
+        run.weigh(1, 1, 20.0);
+        run.store(1, 15.0);
+        assert_eq!(run.mean(), None);
+        run.decide(2, 1, outcome);
+        assert_eq!(run.mean(), Some(15.0));
+    }
+}
+
+/// The masses are declared in milligrams and the mean in grams, all stored in
+/// kilograms.
+///
+/// Rows T176, T332, T333, T467 and T473.
+#[test]
+fn a_run_completes_with_the_mean_of_its_own_tubes() {
+    let mut run = MeanRun::new();
+    let weigh_all = |run: &mut MeanRun, readings: [f64; 3]| {
+        run.rinse_all();
+        let weighed = [0, 1, 2].map(|tube| run.weigh(tube, 1, readings[tube]));
+        for tube in 0..3 {
+            run.decide(tube, 1, Outcome::Loop("done", None, None));
+        }
+        weighed
+    };
+    let weighed = weigh_all(&mut run, [10.0, 20.0, 30.0]);
+    for refused in [None, Some((1, 21.0)), Some((1, 20.000_001))] {
+        assert_message(
+            run.complete(refused).expect_err("a mean its tubes do not give"),
+            UNFOLLOWED,
+        );
+    }
+    run.store(1, 20.0);
+    let MeanRun { replica, tenant, weigh, .. } = &mut run;
+    replica
+        .write(|connection| {
+            correct_number(connection, tenant, weighed[1], weigh.mass, 2, 26.0, false)
+        })
+        .expect("corrected mass");
+    assert_message(run.complete(None).expect_err("a mean of the old mass"), UNFOLLOWED);
+    run.complete(Some((2, 22.000_000_001))).expect("a mean that follows its corrected mass");
+
+    run.start();
+    weigh_all(&mut run, [0.0; 3]);
+    run.complete(Some((1, 0.0))).expect("the mean of three empty tubes");
+}
+
+/// Row T468.
+#[test]
+fn a_changed_batch_flags_the_decision_that_read_its_mean() {
+    let mut run = MeanRun::new();
+    run.rinse_all();
+    for (tube, reading) in [10.0, 20.0, 30.0].into_iter().enumerate() {
+        run.weigh(tube, 1, reading);
+    }
+    let mean = run.store(1, 20.0);
+    let decision = run.decide(0, 1, Outcome::Loop("done", None, None));
+    let flags = |run: &mut MeanRun| {
+        procedure_decision_flags::table
+            .select((procedure_decision_flags::decision_id, procedure_decision_flags::value_id))
+            .load::<(Uuid, Uuid)>(run.replica.connection())
+            .expect("flags")
+    };
+    let MeanRun { replica, tenant, run: deciding, .. } = &mut run;
+    let read = [Form::Stored(*deciding, mean)];
+    replica
+        .write(|connection| {
+            insert_decision_input(connection, tenant, *deciding, decision, "mean", &read)
+        })
+        .expect("read mean");
+    assert_eq!(flags(&mut run), []);
+    let MeanRun { replica, tenant, run: grown, all, tubes, .. } = &mut run;
+    replica
+        .write(|connection| {
+            let new = new_value(connection, tenant, grown.template, *all, Reading::default())?;
+            let batch = record_value(connection, tenant, *grown, *all, 2, &new)?;
+            for (tube, position) in tubes.iter().zip(1..) {
+                insert_element(connection, tenant, (*grown, batch), Some(*tube), position)?;
+            }
+            insert_correction(connection, tenant, *grown, *all, 2, false)
+        })
+        .expect("a fourth tube");
+    assert_eq!(run.mean(), None);
+    assert_eq!(flags(&mut run), [(decision, mean)]);
+}
+
+/// Row T625.
+#[test]
+fn a_mean_instructs_an_input_before_its_default() {
+    let mut run = MeanRun::new();
+    let MeanRun { replica, tenant, run: pouring, poured, .. } = &mut run;
+    let value = replica
+        .write(|connection| record_number(connection, tenant, *pouring, *poured, 1, 20.0))
+        .expect("poured mass");
+    let told = |run: &mut MeanRun| {
+        instructed_values::table
+            .filter(instructed_values::value_id.eq(value))
+            .select((instructed_values::instructed_float, instructed_values::deviates))
+            .first::<(Option<f64>, bool)>(run.replica.connection())
+            .expect("instruction")
+    };
+    run.store(1, 20.0);
+    assert_eq!(told(&mut run), (Some(7.0), true));
+    run.rinse_all();
+    for (tube, reading) in [10.0, 20.0, 30.0].into_iter().enumerate() {
+        run.weigh(tube, 1, reading);
+    }
+    assert_eq!(told(&mut run), (Some(20.0), false));
 }

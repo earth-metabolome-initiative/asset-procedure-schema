@@ -33,29 +33,35 @@ pub struct AuditEvent {
     #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
     organization_id: ::rosetta_uuid::Uuid,
     /// User identity associated with the change, when present.
+    #[table_model(database_default)]
     #[infallible]
     #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
     actor_id: Option<::rosetta_uuid::Uuid>,
     /// Namespace of the acting installation, when present.
+    #[table_model(database_default)]
     #[infallible]
     #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
     installation_namespace_id: Option<::rosetta_uuid::Uuid>,
     /// Identifier of the acting installation, when present.
+    #[table_model(database_default)]
     #[infallible]
     #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
     installation_id: Option<::rosetta_uuid::Uuid>,
     /// Namespace of the resource the change concerns, absent when it concerns
     /// none.
+    #[table_model(database_default)]
     #[infallible]
     #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
     resource_namespace_id: Option<::rosetta_uuid::Uuid>,
     /// Identifier of the resource the change concerns, absent when it concerns
     /// none.
+    #[table_model(database_default)]
     #[infallible]
     #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
     resource_id: Option<::rosetta_uuid::Uuid>,
     /// Category of the resource the change concerns, absent when it concerns
     /// none.
+    #[table_model(database_default)]
     #[infallible]
     #[diesel(sql_type = ::aps_authz_resource_kind::sql_types::ResourceKind)]
     resource_kind: Option<::aps_authz_resource_kind::ResourceKind>,
@@ -66,10 +72,12 @@ pub struct AuditEvent {
     #[diesel(sql_type = ::aps_authz_audit_operation::sql_types::AuditOperation)]
     operation: ::aps_authz_audit_operation::AuditOperation,
     /// Row contents before the change, absent for an `INSERT`.
+    #[table_model(database_default)]
     #[infallible]
     #[diesel(sql_type = ::diesel::sql_types::Jsonb)]
     old_row: Option<::serde_json::Value>,
     /// Row contents after the change, absent for a `DELETE`.
+    #[table_model(database_default)]
     #[infallible]
     #[diesel(sql_type = ::diesel::sql_types::Jsonb)]
     new_row: Option<::serde_json::Value>,
@@ -106,10 +114,12 @@ impl ::diesel_builders::ValidateRecord<audit_events::table>
         if let (Some(installation_namespace_id), Some(installation_id)) = (
             <Self as diesel_builders::MayGetColumn<
                 audit_events::installation_namespace_id,
-            >>::may_get_column_ref(self),
+            >>::may_get_column_ref(self)
+                .or(Some(&None)),
             <Self as diesel_builders::MayGetColumn<
                 audit_events::installation_id,
-            >>::may_get_column_ref(self),
+            >>::may_get_column_ref(self)
+                .or(Some(&None)),
         ) && (*installation_namespace_id).is_none() != (*installation_id).is_none()
         {
             return Err(
@@ -126,13 +136,16 @@ impl ::diesel_builders::ValidateRecord<audit_events::table>
         if let (Some(resource_namespace_id), Some(resource_id), Some(resource_kind)) = (
             <Self as diesel_builders::MayGetColumn<
                 audit_events::resource_namespace_id,
-            >>::may_get_column_ref(self),
+            >>::may_get_column_ref(self)
+                .or(Some(&None)),
             <Self as diesel_builders::MayGetColumn<
                 audit_events::resource_id,
-            >>::may_get_column_ref(self),
+            >>::may_get_column_ref(self)
+                .or(Some(&None)),
             <Self as diesel_builders::MayGetColumn<
                 audit_events::resource_kind,
-            >>::may_get_column_ref(self),
+            >>::may_get_column_ref(self)
+                .or(Some(&None)),
         ) {
             if (*resource_namespace_id).is_none() != (*resource_id).is_none() {
                 return Err(
@@ -165,10 +178,12 @@ impl ::diesel_builders::ValidateRecord<audit_events::table>
             ),
             <Self as diesel_builders::MayGetColumn<audit_events::old_row>>::may_get_column_ref(
                 self,
-            ),
+            )
+            .or(Some(&None)),
             <Self as diesel_builders::MayGetColumn<audit_events::new_row>>::may_get_column_ref(
                 self,
-            ),
+            )
+            .or(Some(&None)),
         ) {
             if (*operation == ::aps_authz_audit_operation::AuditOperation::Insert)
                 != old_row.as_ref().is_none()
