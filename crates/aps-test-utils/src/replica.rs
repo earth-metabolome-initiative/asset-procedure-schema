@@ -15,10 +15,11 @@ use aps_test_image::connetto_schema_lint::{self, SCHEMAS, pg_diesel::test_suppor
 use connetto_core::{
     auth::DEFAULT_USER_SETTING,
     schema::{
-        APP_NAMESPACE_SETTING, APP_SETTING, BOT_LIST_FUNCTION, BOT_LIST_SETTING, CALLER_FUNCTION,
-        DELIVERY_FUNCTION, DERIVED_WRITE_FUNCTION, INSTALLATION_NAMESPACE_SETTING,
-        INSTALLATION_SETTING, LINK_IDS_SETTING, UNBOUND_SETTINGS, UUID_FUNCTION,
-        VERIFIED_EMAIL_SETTING, WRITE_EXEMPTION_FUNCTION, register_acting_role,
+        ACTING_APP_SETTINGS, APP_NAMESPACE_SETTING, APP_SETTING, BOT_LIST_FUNCTION,
+        BOT_LIST_SETTING, CALLER_FUNCTION, DELIVERY_FUNCTION, DERIVED_WRITE_FUNCTION,
+        INSTALLATION_NAMESPACE_SETTING, INSTALLATION_SETTING, LINK_IDS_FUNCTION, LINK_IDS_SETTING,
+        UUID_FUNCTION, VERIFIED_EMAIL_FUNCTION, VERIFIED_EMAIL_SETTING, WRITE_EXEMPTION_FUNCTION,
+        register_acting_role,
     },
 };
 use diesel::{
@@ -41,9 +42,14 @@ use serde::{Deserialize, Serialize};
 /// Every session setting the policies read, with the SQLite function
 /// connetto answers it by.
 fn settings() -> impl Iterator<Item = (&'static str, &'static str)> {
-    [(DEFAULT_USER_SETTING, CALLER_FUNCTION), (BOT_LIST_SETTING, BOT_LIST_FUNCTION)]
-        .into_iter()
-        .chain(UNBOUND_SETTINGS)
+    [
+        (DEFAULT_USER_SETTING, CALLER_FUNCTION),
+        (BOT_LIST_SETTING, BOT_LIST_FUNCTION),
+        (LINK_IDS_SETTING, LINK_IDS_FUNCTION),
+        (VERIFIED_EMAIL_SETTING, VERIFIED_EMAIL_FUNCTION),
+    ]
+    .into_iter()
+    .chain(ACTING_APP_SETTINGS)
 }
 
 /// The SQLite function answering `setting`.

@@ -29,9 +29,9 @@ use aps_test_utils::{CallerKind, Replica, ReplicaSettings, Tenant, translation_w
 use connetto_core::{
     auth::DEFAULT_USER_SETTING,
     schema::{
-        APP_NAMESPACE_SETTING, APP_SETTING, BOT_LIST_FUNCTION, BOT_LIST_SETTING, CALLER_FUNCTION,
-        INSTALLATION_NAMESPACE_SETTING, INSTALLATION_SETTING, LINK_IDS_SETTING, UNBOUND_SETTINGS,
-        VERIFIED_EMAIL_SETTING,
+        ACTING_APP_SETTINGS, APP_NAMESPACE_SETTING, APP_SETTING, BOT_LIST_FUNCTION,
+        BOT_LIST_SETTING, CALLER_FUNCTION, INSTALLATION_NAMESPACE_SETTING, INSTALLATION_SETTING,
+        LINK_IDS_FUNCTION, LINK_IDS_SETTING, VERIFIED_EMAIL_FUNCTION, VERIFIED_EMAIL_SETTING,
     },
 };
 use diesel::{
@@ -150,10 +150,14 @@ fn every_setting_answers_its_own_value() {
         link_ids: Some("[]".to_owned()),
         verified_email: Some("user@example.org".to_owned()),
     });
-    let functions =
-        [(DEFAULT_USER_SETTING, CALLER_FUNCTION), (BOT_LIST_SETTING, BOT_LIST_FUNCTION)]
-            .into_iter()
-            .chain(UNBOUND_SETTINGS);
+    let functions = [
+        (DEFAULT_USER_SETTING, CALLER_FUNCTION),
+        (BOT_LIST_SETTING, BOT_LIST_FUNCTION),
+        (LINK_IDS_SETTING, LINK_IDS_FUNCTION),
+        (VERIFIED_EMAIL_SETTING, VERIFIED_EMAIL_FUNCTION),
+    ]
+    .into_iter()
+    .chain(ACTING_APP_SETTINGS);
     for (setting, function) in functions {
         let expected = match setting {
             DEFAULT_USER_SETTING => user.as_bytes().to_vec(),
