@@ -2350,10 +2350,11 @@ checksum = "65036b2f761dc2d20b4634890f73bdbad811d5edb677f84fd652ae9256051fcb"
 [[package]]
 name = "connetto-client"
 version = "0.0.0"
-source = "git+https://github.com/connetto-rs/connetto-rs?branch=main#955285d8a85267afe1e11336ca933f74890665bd"
+source = "git+https://github.com/connetto-rs/connetto-rs?branch=main#6fcad928c1dc81fc9b8b10ef76ee708149488c86"
 dependencies = [
  "base64",
  "connetto-core",
+ "connetto-schema",
  "diesel",
  "diesel-sqlite-session",
  "getrandom 0.3.4",
@@ -2364,6 +2365,7 @@ dependencies = [
  "pg2sqlite-runtime",
  "rmp",
  "rmp-serde",
+ "rosetta-utc",
  "rosetta-uuid",
  "rustix",
  "send_wrapper",
@@ -2387,7 +2389,7 @@ dependencies = [
 [[package]]
 name = "connetto-core"
 version = "0.0.0"
-source = "git+https://github.com/connetto-rs/connetto-rs?branch=main#955285d8a85267afe1e11336ca933f74890665bd"
+source = "git+https://github.com/connetto-rs/connetto-rs?branch=main#6fcad928c1dc81fc9b8b10ef76ee708149488c86"
 dependencies = [
  "diesel",
  "futures-util",
@@ -2399,6 +2401,7 @@ dependencies = [
  "rustls-platform-verifier",
  "serde",
  "serde_bytes",
+ "serde_json",
  "sha2",
  "thiserror 2.0.24",
  "tokio",
@@ -2407,6 +2410,21 @@ dependencies = [
  "url",
  "uuid",
  "zeroize",
+]
+
+[[package]]
+name = "connetto-schema"
+version = "0.1.0"
+source = "git+https://github.com/connetto-rs/connetto-schema?branch=main#9f1cd0410040881383c0b66944f1b4f216e2741b"
+dependencies = [
+ "diesel",
+ "diesel-builders",
+ "regex",
+ "rosetta-utc",
+ "rosetta-uuid",
+ "serde",
+ "serde_json",
+ "validation-errors",
 ]
 
 [[package]]
@@ -2429,7 +2447,7 @@ source = "git+https://github.com/connetto-rs/connetto-schema?rev=4b497b5f51d68e5
 [[package]]
 name = "connetto-translate"
 version = "0.0.0"
-source = "git+https://github.com/connetto-rs/connetto-rs?branch=main#955285d8a85267afe1e11336ca933f74890665bd"
+source = "git+https://github.com/connetto-rs/connetto-rs?branch=main#6fcad928c1dc81fc9b8b10ef76ee708149488c86"
 dependencies = [
  "connetto-core",
  "diesel",
@@ -3897,7 +3915,7 @@ dependencies = [
 [[package]]
 name = "pg_diesel"
 version = "0.1.0"
-source = "git+https://github.com/connetto-rs/pg_diesel?branch=main#253b6827e6605a4f95aab9ec89957a3df76d8094"
+source = "git+https://github.com/connetto-rs/pg_diesel?branch=main#257f9c5d362b7e1f8ba044e6f4f3c79f5c0774ff"
 dependencies = [
  "diesel",
  "libc",
@@ -3909,7 +3927,7 @@ dependencies = [
 [[package]]
 name = "pg_diesel_core"
 version = "0.1.0"
-source = "git+https://github.com/connetto-rs/pg_diesel?branch=main#253b6827e6605a4f95aab9ec89957a3df76d8094"
+source = "git+https://github.com/connetto-rs/pg_diesel?branch=main#257f9c5d362b7e1f8ba044e6f4f3c79f5c0774ff"
 dependencies = [
  "bigdecimal",
  "diesel",
@@ -3925,7 +3943,7 @@ dependencies = [
 [[package]]
 name = "pg_diesel_pg18"
 version = "0.1.0"
-source = "git+https://github.com/connetto-rs/pg_diesel?branch=main#253b6827e6605a4f95aab9ec89957a3df76d8094"
+source = "git+https://github.com/connetto-rs/pg_diesel?branch=main#257f9c5d362b7e1f8ba044e6f4f3c79f5c0774ff"
 dependencies = [
  "bigdecimal",
  "diesel",
@@ -4845,7 +4863,7 @@ dependencies = [
 [[package]]
 name = "sql-traits"
 version = "0.1.0"
-source = "git+https://github.com/connetto-rs/sql-traits?branch=main#fd5dcc33bc7411bc54fba69efd49f1be2640fabf"
+source = "git+https://github.com/connetto-rs/sql-traits?branch=main#a2240506b0a37c5eeb3916ba215957545786e8dc"
 dependencies = [
  "geometric-traits",
  "once_cell",
