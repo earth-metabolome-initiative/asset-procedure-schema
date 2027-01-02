@@ -131,11 +131,13 @@ pub mod procedure_template_statements_model {
         #[diesel(sql_type = ::aps_authz_resource_kind::sql_types::ResourceKind)]
         root_kind: ::aps_authz_resource_kind::ResourceKind,
         /// Namespace of `step_id`.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         step_namespace_id: Option<::rosetta_uuid::Uuid>,
         /// Step the statement covers, absent on the statement of the whole
         /// template.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         step_id: Option<::rosetta_uuid::Uuid>,
@@ -146,12 +148,15 @@ pub mod procedure_template_statements_model {
         #[infallible]
         action_id: String,
         /// Instruction a person follows under the action `instruction`.
+        #[table_model(database_default)]
         instruction: Option<String>,
         /// Namespace of `statement_step_id`.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         statement_step_namespace_id: Option<::rosetta_uuid::Uuid>,
         /// Step taking the samples under the action `step`.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         statement_step_id: Option<::rosetta_uuid::Uuid>,
@@ -193,10 +198,12 @@ pub mod procedure_template_statements_model {
                 (
                     <Self as diesel_builders::MayGetColumn<
                         procedure_template_statements::step_namespace_id,
-                    >>::may_get_column_ref(self),
+                    >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                     <Self as diesel_builders::MayGetColumn<
                         procedure_template_statements::step_id,
-                    >>::may_get_column_ref(self),
+                    >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 )
                 && (*step_namespace_id).is_none() != (*step_id).is_none()
             {
@@ -218,10 +225,12 @@ pub mod procedure_template_statements_model {
                     >>::may_get_column_ref(self),
                     <Self as diesel_builders::MayGetColumn<
                         procedure_template_statements::instruction,
-                    >>::may_get_column_ref(self),
+                    >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                     <Self as diesel_builders::MayGetColumn<
                         procedure_template_statements::statement_step_id,
-                    >>::may_get_column_ref(self),
+                    >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 )
             {
                 if (action_id.as_str() == "instruction") != instruction.as_deref().is_some() {
@@ -252,10 +261,12 @@ pub mod procedure_template_statements_model {
             if let (Some(statement_step_namespace_id), Some(statement_step_id)) = (
                 <Self as diesel_builders::MayGetColumn<
                     procedure_template_statements::statement_step_namespace_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     procedure_template_statements::statement_step_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
             ) && (*statement_step_namespace_id).is_none() != (*statement_step_id).is_none()
             {
                 return Err(
@@ -1214,6 +1225,7 @@ pub mod procedure_template_steps_model {
         /// Name, unique within the parent template.
         name: String,
         /// What the step achieves within the parent.
+        #[table_model(database_default)]
         description: Option<String>,
         /// Suggested order of the step. A predecessor sits at a strictly lower
         /// position.
@@ -1223,21 +1235,25 @@ pub mod procedure_template_steps_model {
         #[infallible]
         optional: bool,
         /// Namespace of `flow_slot_id`.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         flow_slot_namespace_id: Option<::rosetta_uuid::Uuid>,
         /// Parent slot whose assets flow through the step, each bound by one
         /// run of the step at a time, and up to the bound child slot's maximum
         /// per run.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         flow_slot_id: Option<::rosetta_uuid::Uuid>,
         /// Namespace of `for_each_variable_id`.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         for_each_variable_namespace_id: Option<::rosetta_uuid::Uuid>,
         /// Collection variable of the parent template whose assets run the
         /// step, one sample or one load per run.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         for_each_variable_id: Option<::rosetta_uuid::Uuid>,
@@ -1255,20 +1271,24 @@ pub mod procedure_template_steps_model {
         #[infallible]
         repeated: bool,
         /// Namespace of `decision_rule_id`.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         decision_rule_namespace_id: Option<::rosetta_uuid::Uuid>,
         /// Rule true when an asset runs the step again. The device evaluates it
         /// and proposes the decision.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         decision_rule_id: Option<::rosetta_uuid::Uuid>,
         /// Namespace of `failure_rule_id`.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         failure_rule_namespace_id: Option<::rosetta_uuid::Uuid>,
         /// Rule true when a sample ready at the step fails there. The device
         /// evaluates it and proposes the failure decision.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         failure_rule_id: Option<::rosetta_uuid::Uuid>,
@@ -1412,10 +1432,12 @@ pub mod procedure_template_steps_model {
                 (
                     <Self as diesel_builders::MayGetColumn<
                         procedure_template_steps::flow_slot_namespace_id,
-                    >>::may_get_column_ref(self),
+                    >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                     <Self as diesel_builders::MayGetColumn<
                         procedure_template_steps::flow_slot_id,
-                    >>::may_get_column_ref(self),
+                    >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 )
                 && (*flow_slot_namespace_id).is_none() != (*flow_slot_id).is_none()
             {
@@ -1433,10 +1455,12 @@ pub mod procedure_template_steps_model {
             if let (Some(for_each_variable_namespace_id), Some(for_each_variable_id)) = (
                 <Self as diesel_builders::MayGetColumn<
                     procedure_template_steps::for_each_variable_namespace_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     procedure_template_steps::for_each_variable_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
             ) && (*for_each_variable_namespace_id).is_none() != (*for_each_variable_id).is_none()
             {
                 return Err(
@@ -1454,10 +1478,12 @@ pub mod procedure_template_steps_model {
                 (
                     <Self as diesel_builders::MayGetColumn<
                         procedure_template_steps::flow_slot_id,
-                    >>::may_get_column_ref(self),
+                    >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                     <Self as diesel_builders::MayGetColumn<
                         procedure_template_steps::for_each_variable_id,
-                    >>::may_get_column_ref(self),
+                    >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 )
                 && !((*flow_slot_id).is_none() || (*for_each_variable_id).is_none())
             {
@@ -1475,10 +1501,12 @@ pub mod procedure_template_steps_model {
             if let (Some(decision_rule_namespace_id), Some(decision_rule_id)) = (
                 <Self as diesel_builders::MayGetColumn<
                     procedure_template_steps::decision_rule_namespace_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     procedure_template_steps::decision_rule_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
             ) && (*decision_rule_namespace_id).is_none() != (*decision_rule_id).is_none()
             {
                 return Err(
@@ -1498,7 +1526,8 @@ pub mod procedure_template_steps_model {
                 >>::may_get_column_ref(self),
                 <Self as diesel_builders::MayGetColumn<
                     procedure_template_steps::decision_rule_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
             ) && !((*decision_rule_id).is_none() || *repeated)
             {
                 return Err(
@@ -1515,10 +1544,12 @@ pub mod procedure_template_steps_model {
             if let (Some(failure_rule_namespace_id), Some(failure_rule_id)) = (
                 <Self as diesel_builders::MayGetColumn<
                     procedure_template_steps::failure_rule_namespace_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     procedure_template_steps::failure_rule_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
             ) && (*failure_rule_namespace_id).is_none() != (*failure_rule_id).is_none()
             {
                 return Err(
@@ -1535,10 +1566,12 @@ pub mod procedure_template_steps_model {
             if let (Some(for_each_variable_id), Some(failure_rule_id)) = (
                 <Self as diesel_builders::MayGetColumn<
                     procedure_template_steps::for_each_variable_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     procedure_template_steps::failure_rule_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
             ) && !((*failure_rule_id).is_none() || (*for_each_variable_id).is_some())
             {
                 return Err(

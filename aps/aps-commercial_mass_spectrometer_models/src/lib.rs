@@ -29,24 +29,6 @@ pub mod commercial_mass_spectrometer_lots_model {
     #[diesel(primary_key(namespace_id, id))]
     #[table_model(
         foreign_key(
-            (namespace_id, id),
-            (
-                ::aps_commercial_product_lots::commercial_product_lots::namespace_id,
-                ::aps_commercial_product_lots::commercial_product_lots::id
-            )
-        )
-    )]
-    #[table_model(
-        foreign_key(
-            (namespace_id, id),
-            (
-                ::aps_mass_spectrometer_models::mass_spectrometer_models::namespace_id,
-                ::aps_mass_spectrometer_models::mass_spectrometer_models::id
-            )
-        )
-    )]
-    #[table_model(
-        foreign_key(
             (
                 commercial_mass_spectrometer_model_namespace_id,
                 commercial_mass_spectrometer_model_id,
@@ -518,24 +500,6 @@ pub mod commercial_mass_spectrometer_models_model {
     #[diesel(primary_key(namespace_id, id))]
     #[table_model(
         foreign_key(
-            (namespace_id, id),
-            (
-                ::aps_marker_models::commercial_products::namespace_id,
-                ::aps_marker_models::commercial_products::id
-            )
-        )
-    )]
-    #[table_model(
-        foreign_key(
-            (namespace_id, id),
-            (
-                ::aps_mass_spectrometer_models::mass_spectrometer_models::namespace_id,
-                ::aps_mass_spectrometer_models::mass_spectrometer_models::id
-            )
-        )
-    )]
-    #[table_model(
-        foreign_key(
             (
                 mass_spectrometer_model_namespace_id,
                 mass_spectrometer_model_id,
@@ -992,15 +956,6 @@ pub mod mass_spectrometers_model {
     ))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[diesel(primary_key(namespace_id, id))]
-    #[table_model(
-        foreign_key(
-            (namespace_id, id),
-            (
-                ::aps_physical_assets::physical_assets::namespace_id,
-                ::aps_physical_assets::physical_assets::id
-            )
-        )
-    )]
     #[table_model(
         foreign_key(
             (

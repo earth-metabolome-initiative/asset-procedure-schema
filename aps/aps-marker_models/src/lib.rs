@@ -29,24 +29,6 @@ pub mod commercial_marker_models_model {
     #[diesel(primary_key(namespace_id, id))]
     #[table_model(
         foreign_key(
-            (namespace_id, id),
-            (
-                ::aps_marker_models::commercial_products::namespace_id,
-                ::aps_marker_models::commercial_products::id
-            )
-        )
-    )]
-    #[table_model(
-        foreign_key(
-            (namespace_id, id),
-            (
-                ::aps_marker_models::marker_models::namespace_id,
-                ::aps_marker_models::marker_models::id
-            )
-        )
-    )]
-    #[table_model(
-        foreign_key(
             (
                 marker_model_namespace_id,
                 marker_model_id,
@@ -475,15 +457,6 @@ pub mod commercial_products_model {
     #[diesel(primary_key(namespace_id, id))]
     #[table_model(
         foreign_key(
-            (namespace_id, id),
-            (
-                ::aps_asset_models::asset_models::namespace_id,
-                ::aps_asset_models::asset_models::id
-            )
-        )
-    )]
-    #[table_model(
-        foreign_key(
             (
                 brand_namespace_id,
                 brand_id,
@@ -787,15 +760,6 @@ pub mod marker_models_model {
     ))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[diesel(primary_key(namespace_id, id))]
-    #[table_model(
-        foreign_key(
-            (namespace_id, id),
-            (
-                ::aps_physical_asset_models::physical_asset_models::namespace_id,
-                ::aps_physical_asset_models::physical_asset_models::id
-            )
-        )
-    )]
     #[table_model(default(
         aps_resources::resources::kind,
         ::aps_authz_resource_kind::ResourceKind::Ownable
@@ -1087,15 +1051,6 @@ pub mod markers_model {
     ))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[diesel(primary_key(namespace_id, id))]
-    #[table_model(
-        foreign_key(
-            (namespace_id, id),
-            (
-                ::aps_physical_assets::physical_assets::namespace_id,
-                ::aps_physical_assets::physical_assets::id
-            )
-        )
-    )]
     #[table_model(
         foreign_key(
             (

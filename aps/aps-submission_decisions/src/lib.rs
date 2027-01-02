@@ -44,16 +44,19 @@ pub struct SubmissionDecision {
     outcome: ::aps_authz_submission_outcome::SubmissionOutcome,
     /// Identity of the user who decided, absent when an installation decided
     /// alone.
+    #[table_model(database_default)]
     #[infallible]
     #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
     decided_by_id: Option<::rosetta_uuid::Uuid>,
     /// Namespace of the installation that decided, alone or acting for the
     /// user.
+    #[table_model(database_default)]
     #[infallible]
     #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
     decided_by_installation_namespace_id: Option<::rosetta_uuid::Uuid>,
     /// Identifier of the installation that decided, alone or acting for the
     /// user.
+    #[table_model(database_default)]
     #[infallible]
     #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
     decided_by_installation_id: Option<::rosetta_uuid::Uuid>,
@@ -82,10 +85,12 @@ impl ::diesel_builders::ValidateRecord<submission_decisions::table>
         if let (Some(decided_by_installation_namespace_id), Some(decided_by_installation_id)) = (
             <Self as diesel_builders::MayGetColumn<
                 submission_decisions::decided_by_installation_namespace_id,
-            >>::may_get_column_ref(self),
+            >>::may_get_column_ref(self)
+            .or(Some(&None)),
             <Self as diesel_builders::MayGetColumn<
                 submission_decisions::decided_by_installation_id,
-            >>::may_get_column_ref(self),
+            >>::may_get_column_ref(self)
+            .or(Some(&None)),
         ) && (*decided_by_installation_namespace_id).is_none()
             != (*decided_by_installation_id).is_none()
         {
@@ -101,10 +106,12 @@ impl ::diesel_builders::ValidateRecord<submission_decisions::table>
         if let (Some(decided_by_id), Some(decided_by_installation_id)) = (
             <Self as diesel_builders::MayGetColumn<
                 submission_decisions::decided_by_id,
-            >>::may_get_column_ref(self),
+            >>::may_get_column_ref(self)
+                .or(Some(&None)),
             <Self as diesel_builders::MayGetColumn<
                 submission_decisions::decided_by_installation_id,
-            >>::may_get_column_ref(self),
+            >>::may_get_column_ref(self)
+                .or(Some(&None)),
         ) && !((*decided_by_id).is_some() || (*decided_by_installation_id).is_some())
         {
             return Err(

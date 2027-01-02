@@ -25,15 +25,6 @@ pub mod harvesting_procedure_templates_model {
     #[diesel(primary_key(namespace_id, id))]
     #[table_model(
         foreign_key(
-            (namespace_id, id),
-            (
-                ::aps_procedure_templates::procedure_templates::namespace_id,
-                ::aps_procedure_templates::procedure_templates::id
-            )
-        )
-    )]
-    #[table_model(
-        foreign_key(
             (
                 sample_source_slot_namespace_id,
                 sample_source_slot_id,
@@ -528,15 +519,6 @@ pub mod harvesting_procedures_model {
     #[diesel(primary_key(namespace_id, id))]
     #[table_model(
         foreign_key(
-            (namespace_id, id),
-            (
-                ::aps_procedure_statuses::procedures::namespace_id,
-                ::aps_procedure_statuses::procedures::id
-            )
-        )
-    )]
-    #[table_model(
-        foreign_key(
             (
                 harvesting_procedure_template_namespace_id,
                 harvesting_procedure_template_id,
@@ -809,15 +791,6 @@ pub mod sample_models_model {
     ))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[diesel(primary_key(namespace_id, id))]
-    #[table_model(
-        foreign_key(
-            (namespace_id, id),
-            (
-                ::aps_physical_asset_models::physical_asset_models::namespace_id,
-                ::aps_physical_asset_models::physical_asset_models::id
-            )
-        )
-    )]
     #[table_model(
         foreign_key(
             (
@@ -1207,15 +1180,6 @@ pub mod sample_source_models_model {
     ))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[diesel(primary_key(namespace_id, id))]
-    #[table_model(
-        foreign_key(
-            (namespace_id, id),
-            (
-                ::aps_physical_asset_models::physical_asset_models::namespace_id,
-                ::aps_physical_asset_models::physical_asset_models::id
-            )
-        )
-    )]
     #[table_model(default(
         aps_resources::resources::kind,
         ::aps_authz_resource_kind::ResourceKind::Ownable
@@ -1519,15 +1483,6 @@ pub mod sample_sources_model {
     #[diesel(primary_key(namespace_id, id))]
     #[table_model(
         foreign_key(
-            (namespace_id, id),
-            (
-                ::aps_physical_assets::physical_assets::namespace_id,
-                ::aps_physical_assets::physical_assets::id
-            )
-        )
-    )]
-    #[table_model(
-        foreign_key(
             (
                 sample_source_model_namespace_id,
                 sample_source_model_id,
@@ -1806,15 +1761,6 @@ pub mod samples_model {
     ))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[diesel(primary_key(namespace_id, id))]
-    #[table_model(
-        foreign_key(
-            (namespace_id, id),
-            (
-                ::aps_physical_assets::physical_assets::namespace_id,
-                ::aps_physical_assets::physical_assets::id
-            )
-        )
-    )]
     #[table_model(
         foreign_key(
             (

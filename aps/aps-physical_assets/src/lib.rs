@@ -27,15 +27,6 @@ pub mod containers_model {
     #[diesel(primary_key(namespace_id, id))]
     #[table_model(
         foreign_key(
-            (namespace_id, id),
-            (
-                ::aps_physical_assets::physical_assets::namespace_id,
-                ::aps_physical_assets::physical_assets::id
-            )
-        )
-    )]
-    #[table_model(
-        foreign_key(
             (
                 container_model_namespace_id,
                 container_model_id,
@@ -309,12 +300,6 @@ pub mod physical_assets_model {
     #[diesel(primary_key(namespace_id, id))]
     #[table_model(
         foreign_key(
-            (namespace_id, id),
-            (::aps_assets::assets::namespace_id, ::aps_assets::assets::id)
-        )
-    )]
-    #[table_model(
-        foreign_key(
             (
                 physical_asset_model_namespace_id,
                 physical_asset_model_id,
@@ -540,15 +525,6 @@ pub mod volumetric_containers_model {
     ))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[diesel(primary_key(namespace_id, id))]
-    #[table_model(
-        foreign_key(
-            (namespace_id, id),
-            (
-                ::aps_physical_assets::containers::namespace_id,
-                ::aps_physical_assets::containers::id
-            )
-        )
-    )]
     #[table_model(
         foreign_key(
             (

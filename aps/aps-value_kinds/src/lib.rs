@@ -97,10 +97,12 @@ pub mod catalog_functions_model {
         /// What the function holds or computes, as the app shows it.
         description: String,
         /// Unit rule of a number result.
+        #[table_model(database_default)]
         #[infallible]
         result_unit_rule_id: Option<String>,
         /// Position of the number parameter whose unit a result under the rule
         /// `parameter` takes.
+        #[table_model(database_default)]
         #[infallible]
         result_unit_position: Option<i32>,
         /// Namespace of `owner_id`.
@@ -211,10 +213,12 @@ pub mod catalog_functions_model {
                 >>::may_get_column_ref(self),
                 <Self as diesel_builders::MayGetColumn<
                     catalog_functions::result_unit_rule_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     catalog_functions::result_unit_position,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
             )
                 && (match (
                     match (
@@ -244,8 +248,8 @@ pub mod catalog_functions_model {
                         _ => None,
                     },
                     Some(
-                        ((result_kind_id.as_str() != "number")
-                            && result_unit_rule_id.as_deref().is_none())
+                        (result_kind_id.as_str() != "number")
+                            && result_unit_rule_id.as_deref().is_none()
                             && (*result_unit_position).is_none(),
                     ),
                 ) {
@@ -971,11 +975,13 @@ pub mod value_declarations_model {
         owner_kind: ::aps_authz_resource_kind::ResourceKind,
         /// Namespace of `organization_id`, `NULL` exactly where the declaration
         /// has no owner.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_namespace_id: Option<::rosetta_uuid::Uuid>,
         /// connetto organization owning the declaration, `NULL` for a catalog
         /// function parameter.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_id: Option<::rosetta_uuid::Uuid>,
@@ -1012,69 +1018,90 @@ pub mod value_declarations_model {
         #[infallible]
         nullable: bool,
         /// Kind of quantity a number measures.
+        #[table_model(database_default)]
         #[infallible]
         quantity_kind_id: Option<String>,
         /// UCUM code copied from the named quantity kind.
+        #[table_model(database_default)]
         #[infallible]
         ucum_code: Option<String>,
         /// UCUM code of the unit a number is entered and shown in. The number
         /// is stored in the coherent SI unit of this one.
+        #[table_model(database_default)]
         unit: Option<String>,
         #[table_model(generated)]
         unit_text: String,
         /// Least number admitted, `-Infinity` without a lower bound.
+        #[table_model(database_default)]
         minimum_float: Option<f64>,
         /// Greatest number admitted, `Infinity` without an upper bound.
+        #[table_model(database_default)]
         maximum_float: Option<f64>,
         /// Tolerance of a number, as a percentage of the value.
+        #[table_model(database_default)]
         tolerance_percentage: Option<f64>,
         /// Whether a number or an integer outside its bounds is refused or
         /// flagged.
+        #[table_model(database_default)]
         #[infallible]
         range_enforcement_id: Option<String>,
         /// Number proposed when none is given.
+        #[table_model(database_default)]
         #[infallible]
         default_float: Option<f64>,
         /// Least integer admitted.
+        #[table_model(database_default)]
         #[infallible]
         minimum_integer: Option<i64>,
         /// Greatest integer admitted.
+        #[table_model(database_default)]
         #[infallible]
         maximum_integer: Option<i64>,
         /// Integer proposed when none is given.
+        #[table_model(database_default)]
         #[infallible]
         default_integer: Option<i64>,
         /// Boolean proposed when none is given.
+        #[table_model(database_default)]
         #[infallible]
         default_boolean: Option<bool>,
         /// Greatest number of characters of a text.
+        #[table_model(database_default)]
         maximum_length: Option<i32>,
         /// Text proposed when none is given.
+        #[table_model(database_default)]
         default_text: Option<String>,
         /// Whether an instant is compared with the clock of the server.
+        #[table_model(database_default)]
         #[infallible]
         clock_checked: Option<bool>,
         /// Namespace of `asset_model_id`.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         asset_model_namespace_id: Option<::rosetta_uuid::Uuid>,
         /// Model an asset, a model or a collection of assets belongs to.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         asset_model_id: Option<::rosetta_uuid::Uuid>,
         /// Namespace of `asset_model_organization_id`.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         asset_model_organization_namespace_id: Option<::rosetta_uuid::Uuid>,
         /// connetto organization owning the row named by `asset_model_id`.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         asset_model_organization_id: Option<::rosetta_uuid::Uuid>,
         /// Namespace of `typing_declaration_id`.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         typing_declaration_namespace_id: Option<::rosetta_uuid::Uuid>,
         /// Declaration of a model whose value is the model of this asset.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         typing_declaration_id: Option<::rosetta_uuid::Uuid>,
@@ -1086,6 +1113,7 @@ pub mod value_declarations_model {
         #[diesel(sql_type = ::aps_public_value_storage::sql_types::ValueStorage)]
         typing_declaration_storage_id: Option<::aps_public_value_storage::ValueStorage>,
         /// Role an asset or a collection of assets plays in its step.
+        #[table_model(database_default)]
         #[infallible]
         role_id: Option<String>,
         /// Whether this declaration names an asset model.
@@ -1095,13 +1123,16 @@ pub mod value_declarations_model {
         #[table_model(generated)]
         has_role: bool,
         /// Whether an asset must be named.
+        #[table_model(database_default)]
         #[infallible]
         requires_asset: Option<bool>,
         /// Namespace of `placed_into_declaration_id`.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         placed_into_declaration_namespace_id: Option<::rosetta_uuid::Uuid>,
         /// Declaration of the asset this asset is placed into.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         placed_into_declaration_id: Option<::rosetta_uuid::Uuid>,
@@ -1113,10 +1144,12 @@ pub mod value_declarations_model {
         #[diesel(sql_type = ::aps_public_value_storage::sql_types::ValueStorage)]
         placed_into_declaration_storage_id: Option<::aps_public_value_storage::ValueStorage>,
         /// Namespace of `retrieved_from_declaration_id`.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         retrieved_from_declaration_namespace_id: Option<::rosetta_uuid::Uuid>,
         /// Declaration of the asset this asset is retrieved from.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         retrieved_from_declaration_id: Option<::rosetta_uuid::Uuid>,
@@ -1129,13 +1162,16 @@ pub mod value_declarations_model {
         #[diesel(sql_type = ::aps_public_value_storage::sql_types::ValueStorage)]
         retrieved_from_declaration_storage_id: Option<::aps_public_value_storage::ValueStorage>,
         /// Fewest assets a collection holds.
+        #[table_model(database_default)]
         #[infallible]
         minimum_count: Option<i32>,
         /// Most assets a collection holds.
+        #[table_model(database_default)]
         #[infallible]
         maximum_count: Option<i32>,
         /// Whether a collection with fewer assets than `minimum_count` fails
         /// its step.
+        #[table_model(database_default)]
         #[infallible]
         shortfall_fails: Option<bool>,
     }
@@ -1457,10 +1493,12 @@ pub mod value_declarations_model {
             if let (Some(organization_namespace_id), Some(organization_id)) = (
                 <Self as diesel_builders::MayGetColumn<
                     value_declarations::organization_namespace_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     value_declarations::organization_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
             ) && (*organization_namespace_id).is_none() != (*organization_id).is_none()
             {
                 return Err(
@@ -1477,7 +1515,8 @@ pub mod value_declarations_model {
             if let (Some(organization_id), Some(archived)) = (
                 <Self as diesel_builders::MayGetColumn<
                     value_declarations::organization_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     value_declarations::archived,
                 >>::may_get_column_ref(self),
@@ -1497,10 +1536,12 @@ pub mod value_declarations_model {
             if let (Some(quantity_kind_id), Some(ucum_code)) = (
                 <Self as diesel_builders::MayGetColumn<
                     value_declarations::quantity_kind_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     value_declarations::ucum_code,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
             ) && quantity_kind_id.as_deref().is_none() != ucum_code.as_deref().is_none()
             {
                 return Err(
@@ -1517,10 +1558,12 @@ pub mod value_declarations_model {
             if let (Some(asset_model_namespace_id), Some(asset_model_id)) = (
                 <Self as diesel_builders::MayGetColumn<
                     value_declarations::asset_model_namespace_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     value_declarations::asset_model_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
             ) && (*asset_model_namespace_id).is_none() != (*asset_model_id).is_none()
             {
                 return Err(
@@ -1537,10 +1580,12 @@ pub mod value_declarations_model {
             if let (Some(asset_model_id), Some(asset_model_organization_namespace_id)) = (
                 <Self as diesel_builders::MayGetColumn<
                     value_declarations::asset_model_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     value_declarations::asset_model_organization_namespace_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
             )
                 && (*asset_model_organization_namespace_id).is_none()
                     != (*asset_model_id).is_none()
@@ -1559,10 +1604,12 @@ pub mod value_declarations_model {
             if let (Some(asset_model_id), Some(asset_model_organization_id)) = (
                 <Self as diesel_builders::MayGetColumn<
                     value_declarations::asset_model_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     value_declarations::asset_model_organization_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
             ) && (*asset_model_organization_id).is_none() != (*asset_model_id).is_none()
             {
                 return Err(
@@ -1579,10 +1626,12 @@ pub mod value_declarations_model {
             if let (Some(typing_declaration_namespace_id), Some(typing_declaration_id)) = (
                 <Self as diesel_builders::MayGetColumn<
                     value_declarations::typing_declaration_namespace_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     value_declarations::typing_declaration_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
             ) && (*typing_declaration_namespace_id).is_none()
                 != (*typing_declaration_id).is_none()
             {
@@ -1598,10 +1647,12 @@ pub mod value_declarations_model {
             if let (Some(placed_into_declaration_namespace_id), Some(placed_into_declaration_id)) = (
                 <Self as diesel_builders::MayGetColumn<
                     value_declarations::placed_into_declaration_namespace_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     value_declarations::placed_into_declaration_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
             ) && (*placed_into_declaration_namespace_id).is_none()
                 != (*placed_into_declaration_id).is_none()
             {
@@ -1617,10 +1668,12 @@ pub mod value_declarations_model {
             if let (Some(organization_id), Some(placed_into_declaration_id)) = (
                 <Self as diesel_builders::MayGetColumn<
                     value_declarations::organization_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     value_declarations::placed_into_declaration_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
             )
                 && !((*placed_into_declaration_id).is_none()
                     || (*organization_id).is_some())
@@ -1642,10 +1695,12 @@ pub mod value_declarations_model {
             ) = (
                 <Self as diesel_builders::MayGetColumn<
                     value_declarations::retrieved_from_declaration_namespace_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     value_declarations::retrieved_from_declaration_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
             ) && (*retrieved_from_declaration_namespace_id).is_none()
                 != (*retrieved_from_declaration_id).is_none()
             {
@@ -1661,10 +1716,12 @@ pub mod value_declarations_model {
             if let (Some(organization_id), Some(retrieved_from_declaration_id)) = (
                 <Self as diesel_builders::MayGetColumn<
                     value_declarations::organization_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     value_declarations::retrieved_from_declaration_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
             )
                 && !((*retrieved_from_declaration_id).is_none()
                     || (*organization_id).is_some())
@@ -1694,30 +1751,35 @@ pub mod value_declarations_model {
                 >>::may_get_column_ref(self),
                 <Self as diesel_builders::MayGetColumn<
                     value_declarations::quantity_kind_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     value_declarations::unit,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     value_declarations::minimum_float,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     value_declarations::maximum_float,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     value_declarations::tolerance_percentage,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     value_declarations::default_float,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
             )
-                && !((((value_kind_id.as_str() == "number")
-                    && (*minimum_float).is_some()) && (*maximum_float).is_some())
-                    || (((((((value_kind_id.as_str() != "number")
-                        && (*minimum_float).is_none()) && (*maximum_float).is_none())
-                        && quantity_kind_id.as_deref().is_none())
-                        && unit.as_deref().is_none())
-                        && (*tolerance_percentage).is_none())
+                && !(((value_kind_id.as_str() == "number") && (*minimum_float).is_some()
+                    && (*maximum_float).is_some())
+                    || ((value_kind_id.as_str() != "number")
+                        && (*minimum_float).is_none() && (*maximum_float).is_none()
+                        && quantity_kind_id.as_deref().is_none()
+                        && unit.as_deref().is_none() && (*tolerance_percentage).is_none()
                         && (*default_float).is_none()))
             {
                 return Err(
@@ -1739,10 +1801,12 @@ pub mod value_declarations_model {
             if let (Some(minimum_float), Some(maximum_float)) = (
                 <Self as diesel_builders::MayGetColumn<
                     value_declarations::minimum_float,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     value_declarations::maximum_float,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
             )
                 && minimum_float
                     .as_ref()
@@ -1766,13 +1830,16 @@ pub mod value_declarations_model {
             if let (Some(minimum_float), Some(maximum_float), Some(default_float)) = (
                 <Self as diesel_builders::MayGetColumn<
                     value_declarations::minimum_float,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     value_declarations::maximum_float,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     value_declarations::default_float,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
             ) {
                 if (*default_float)
                     .zip(Some(f64::NEG_INFINITY))
@@ -1854,18 +1921,21 @@ pub mod value_declarations_model {
                 >>::may_get_column_ref(self),
                 <Self as diesel_builders::MayGetColumn<
                     value_declarations::minimum_integer,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     value_declarations::maximum_integer,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     value_declarations::default_integer,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
             )
-                && !((((value_kind_id.as_str() == "integer")
-                    && (*minimum_integer).is_some()) && (*maximum_integer).is_some())
-                    || ((((value_kind_id.as_str() != "integer")
-                        && (*minimum_integer).is_none()) && (*maximum_integer).is_none())
+                && !(((value_kind_id.as_str() == "integer")
+                    && (*minimum_integer).is_some() && (*maximum_integer).is_some())
+                    || ((value_kind_id.as_str() != "integer")
+                        && (*minimum_integer).is_none() && (*maximum_integer).is_none()
                         && (*default_integer).is_none()))
             {
                 return Err(
@@ -1884,10 +1954,12 @@ pub mod value_declarations_model {
             if let (Some(minimum_integer), Some(maximum_integer)) = (
                 <Self as diesel_builders::MayGetColumn<
                     value_declarations::minimum_integer,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     value_declarations::maximum_integer,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
             )
                 && minimum_integer
                     .as_ref()
@@ -1914,13 +1986,16 @@ pub mod value_declarations_model {
             ) = (
                 <Self as diesel_builders::MayGetColumn<
                     value_declarations::minimum_integer,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     value_declarations::maximum_integer,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     value_declarations::default_integer,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
             ) {
                 if default_integer
                     .as_ref()
@@ -1965,7 +2040,8 @@ pub mod value_declarations_model {
                 >>::may_get_column_ref(self),
                 <Self as diesel_builders::MayGetColumn<
                     value_declarations::default_boolean,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
             ) && !((value_kind_id.as_str() == "boolean") || (*default_boolean).is_none())
             {
                 return Err(
@@ -1993,21 +2069,23 @@ pub mod value_declarations_model {
                 >>::may_get_column_ref(self),
                 <Self as diesel_builders::MayGetColumn<
                     value_declarations::maximum_length,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     value_declarations::default_text,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
             )
-                && !(((((*storage_id == ::aps_public_value_storage::ValueStorage::Text)
-                    && ((value_kind_id.as_str() != "choice")
-                        && (value_kind_id.as_str() != "molecular_formula")))
-                    && (*maximum_length).is_some())
+                && !(((*storage_id == ::aps_public_value_storage::ValueStorage::Text)
+                    && (value_kind_id.as_str() != "choice")
+                    && (value_kind_id.as_str() != "molecular_formula")
+                    && (*maximum_length).is_some()
                     && ((value_kind_id.as_str() != "json")
                         || default_text.as_deref().is_none()))
-                    || ((((*storage_id != ::aps_public_value_storage::ValueStorage::Text)
-                        || ((value_kind_id.as_str() == "choice")
-                            || (value_kind_id.as_str() == "molecular_formula")))
-                        && (*maximum_length).is_none())
+                    || (((*storage_id != ::aps_public_value_storage::ValueStorage::Text)
+                        || (value_kind_id.as_str() == "choice")
+                        || (value_kind_id.as_str() == "molecular_formula"))
+                        && (*maximum_length).is_none()
                         && default_text.as_deref().is_none()))
             {
                 return Err(
@@ -2026,10 +2104,12 @@ pub mod value_declarations_model {
             if let (Some(maximum_length), Some(default_text)) = (
                 <Self as diesel_builders::MayGetColumn<
                     value_declarations::maximum_length,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     value_declarations::default_text,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
             )
                 && default_text
                     .as_deref()
@@ -2056,7 +2136,8 @@ pub mod value_declarations_model {
                 >>::may_get_column_ref(self),
                 <Self as diesel_builders::MayGetColumn<
                     value_declarations::clock_checked,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
             ) && (value_kind_id.as_str() == "instant") != (*clock_checked).is_some()
             {
                 return Err(
@@ -2084,28 +2165,29 @@ pub mod value_declarations_model {
                 >>::may_get_column_ref(self),
                 <Self as diesel_builders::MayGetColumn<
                     value_declarations::asset_model_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     value_declarations::typing_declaration_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
             )
-                && !((((*table_name_id
+                && !(((*table_name_id
                     == ::aps_public_table_kind::TableKind::CatalogFunctionParameters)
-                    && (*asset_model_id).is_none())
-                    && (*typing_declaration_id).is_none())
+                    && (*asset_model_id).is_none() && (*typing_declaration_id).is_none())
                     || ((*table_name_id
                         != ::aps_public_table_kind::TableKind::CatalogFunctionParameters)
-                        && ((((value_kind_id.as_str() == "asset")
+                        && (((value_kind_id.as_str() == "asset")
                             && ((*asset_model_id).is_none()
                                 != (*typing_declaration_id).is_none()))
-                            || ((((value_kind_id.as_str() == "asset_model")
+                            || (((value_kind_id.as_str() == "asset_model")
                                 || (value_kind_id.as_str() == "asset_collection"))
-                                && (*asset_model_id).is_some())
-                                && (*typing_declaration_id).is_none()))
-                            || (((((value_kind_id.as_str() != "asset")
-                                && (value_kind_id.as_str() != "asset_model"))
-                                && (value_kind_id.as_str() != "asset_collection"))
-                                && (*asset_model_id).is_none())
+                                && (*asset_model_id).is_some()
+                                && (*typing_declaration_id).is_none())
+                            || ((value_kind_id.as_str() != "asset")
+                                && (value_kind_id.as_str() != "asset_model")
+                                && (value_kind_id.as_str() != "asset_collection")
+                                && (*asset_model_id).is_none()
                                 && (*typing_declaration_id).is_none()))))
             {
                 return Err(
@@ -2135,10 +2217,12 @@ pub mod value_declarations_model {
                 >>::may_get_column_ref(self),
                 <Self as diesel_builders::MayGetColumn<
                     value_declarations::role_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     value_declarations::requires_asset,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
             ) {
                 if (((value_kind_id.as_str() == "asset")
                     || (value_kind_id.as_str() == "asset_collection"))
@@ -2187,21 +2271,23 @@ pub mod value_declarations_model {
                 >>::may_get_column_ref(self),
                 <Self as diesel_builders::MayGetColumn<
                     value_declarations::minimum_count,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     value_declarations::maximum_count,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     value_declarations::shortfall_fails,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
             )
                 && (match (
                     match (
                         match (
                             Some(
-                                (((value_kind_id.as_str() == "asset_collection")
-                                    && (*minimum_count).is_some())
-                                    && (*maximum_count).is_some())
+                                (value_kind_id.as_str() == "asset_collection")
+                                    && (*minimum_count).is_some() && (*maximum_count).is_some()
                                     && (*shortfall_fails).is_some(),
                             ),
                             (*minimum_count)
@@ -2221,8 +2307,8 @@ pub mod value_declarations_model {
                         _ => None,
                     },
                     Some(
-                        (((value_kind_id.as_str() != "asset_collection")
-                            && (*minimum_count).is_none()) && (*maximum_count).is_none())
+                        (value_kind_id.as_str() != "asset_collection")
+                            && (*minimum_count).is_none() && (*maximum_count).is_none()
                             && (*shortfall_fails).is_none(),
                     ),
                 ) {
@@ -2251,13 +2337,16 @@ pub mod value_declarations_model {
             ) = (
                 <Self as diesel_builders::MayGetColumn<
                     value_declarations::minimum_float,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     value_declarations::maximum_float,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     value_declarations::range_enforcement_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
             )
                 && (match (
                     match (
@@ -2303,7 +2392,8 @@ pub mod value_declarations_model {
             if let (Some(organization_id), Some(table_name_id)) = (
                 <Self as diesel_builders::MayGetColumn<
                     value_declarations::organization_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     value_declarations::table_name_id,
                 >>::may_get_column_ref(self),
@@ -2326,10 +2416,12 @@ pub mod value_declarations_model {
             if let (Some(ucum_code), Some(unit)) = (
                 <Self as diesel_builders::MayGetColumn<
                     value_declarations::ucum_code,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     value_declarations::unit,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
             )
                 && (if unit
                     .as_deref()

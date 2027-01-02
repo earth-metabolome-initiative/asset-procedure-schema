@@ -76,15 +76,6 @@ pub mod geopositioning_device_models_model {
     ))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[diesel(primary_key(namespace_id, id))]
-    #[table_model(
-        foreign_key(
-            (namespace_id, id),
-            (
-                ::aps_physical_asset_models::physical_asset_models::namespace_id,
-                ::aps_physical_asset_models::physical_asset_models::id
-            )
-        )
-    )]
     #[table_model(default(
         aps_resources::resources::kind,
         ::aps_authz_resource_kind::ResourceKind::Ownable
@@ -393,15 +384,6 @@ pub mod geopositioning_procedure_templates_model {
     #[diesel(primary_key(namespace_id, id))]
     #[table_model(
         foreign_key(
-            (namespace_id, id),
-            (
-                ::aps_procedure_templates::procedure_templates::namespace_id,
-                ::aps_procedure_templates::procedure_templates::id
-            )
-        )
-    )]
-    #[table_model(
-        foreign_key(
             (
                 geopositioned_with_slot_namespace_id,
                 geopositioned_with_slot_id,
@@ -541,28 +523,34 @@ pub mod geopositioning_procedure_templates_model {
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_id: ::rosetta_uuid::Uuid,
         /// Namespace of `geopositioned_with_slot_id`.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         geopositioned_with_slot_namespace_id: Option<::rosetta_uuid::Uuid>,
         /// Slot declaring the `geopositioned_with` assets, absent when the
         /// template names no device.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         geopositioned_with_slot_id: Option<::rosetta_uuid::Uuid>,
         /// Namespace of `geopositioned_with_model_id`.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         geopositioned_with_model_namespace_id: Option<::rosetta_uuid::Uuid>,
         /// Admissible model for the `geopositioned_with` slot.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         geopositioned_with_model_id: Option<::rosetta_uuid::Uuid>,
         /// Namespace of `geopositioned_with_model_organization_id`.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         geopositioned_with_model_organization_namespace_id: Option<::rosetta_uuid::Uuid>,
         /// connetto organization owning the row named by
         /// `geopositioned_with_model_id`.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         geopositioned_with_model_organization_id: Option<::rosetta_uuid::Uuid>,
@@ -571,28 +559,34 @@ pub mod geopositioning_procedure_templates_model {
         #[table_model(generated)]
         geopositioned_with_slot_role_id: Option<String>,
         /// Namespace of `geopositioned_asset_slot_id`.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         geopositioned_asset_slot_namespace_id: Option<::rosetta_uuid::Uuid>,
         /// Slot declaring the `geopositioned_asset` assets, absent when the
         /// template locates no asset.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         geopositioned_asset_slot_id: Option<::rosetta_uuid::Uuid>,
         /// Namespace of `geopositioned_asset_model_id`.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         geopositioned_asset_model_namespace_id: Option<::rosetta_uuid::Uuid>,
         /// Admissible model for the `geopositioned_asset` slot.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         geopositioned_asset_model_id: Option<::rosetta_uuid::Uuid>,
         /// Namespace of `geopositioned_asset_model_organization_id`.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         geopositioned_asset_model_organization_namespace_id: Option<::rosetta_uuid::Uuid>,
         /// connetto organization owning the row named by
         /// `geopositioned_asset_model_id`.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         geopositioned_asset_model_organization_id: Option<::rosetta_uuid::Uuid>,
@@ -639,10 +633,12 @@ pub mod geopositioning_procedure_templates_model {
             ) = (
                 <Self as diesel_builders::MayGetColumn<
                     geopositioning_procedure_templates::geopositioned_with_model_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     geopositioning_procedure_templates::geopositioned_with_model_organization_namespace_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
             )
                 && (*geopositioned_with_model_organization_namespace_id).is_none()
                     != (*geopositioned_with_model_id).is_none()
@@ -664,10 +660,12 @@ pub mod geopositioning_procedure_templates_model {
             ) = (
                 <Self as diesel_builders::MayGetColumn<
                     geopositioning_procedure_templates::geopositioned_with_model_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     geopositioning_procedure_templates::geopositioned_with_model_organization_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
             ) && (*geopositioned_with_model_organization_id).is_none()
                 != (*geopositioned_with_model_id).is_none()
             {
@@ -690,16 +688,20 @@ pub mod geopositioning_procedure_templates_model {
             ) = (
                 <Self as diesel_builders::MayGetColumn<
                     geopositioning_procedure_templates::geopositioned_with_slot_namespace_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     geopositioning_procedure_templates::geopositioned_with_slot_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     geopositioning_procedure_templates::geopositioned_with_model_namespace_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     geopositioning_procedure_templates::geopositioned_with_model_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
             ) {
                 if (*geopositioned_with_slot_id).is_none()
                     != (*geopositioned_with_slot_namespace_id).is_none()
@@ -750,10 +752,12 @@ pub mod geopositioning_procedure_templates_model {
             ) = (
                 <Self as diesel_builders::MayGetColumn<
                     geopositioning_procedure_templates::geopositioned_asset_model_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     geopositioning_procedure_templates::geopositioned_asset_model_organization_namespace_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
             )
                 && (*geopositioned_asset_model_organization_namespace_id).is_none()
                     != (*geopositioned_asset_model_id).is_none()
@@ -775,10 +779,12 @@ pub mod geopositioning_procedure_templates_model {
             ) = (
                 <Self as diesel_builders::MayGetColumn<
                     geopositioning_procedure_templates::geopositioned_asset_model_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     geopositioning_procedure_templates::geopositioned_asset_model_organization_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
             ) && (*geopositioned_asset_model_organization_id).is_none()
                 != (*geopositioned_asset_model_id).is_none()
             {
@@ -801,16 +807,20 @@ pub mod geopositioning_procedure_templates_model {
             ) = (
                 <Self as diesel_builders::MayGetColumn<
                     geopositioning_procedure_templates::geopositioned_asset_slot_namespace_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     geopositioning_procedure_templates::geopositioned_asset_slot_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     geopositioning_procedure_templates::geopositioned_asset_model_namespace_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     geopositioning_procedure_templates::geopositioned_asset_model_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
             ) {
                 if (*geopositioned_asset_slot_id).is_none()
                     != (*geopositioned_asset_slot_namespace_id).is_none()
@@ -1074,15 +1084,6 @@ pub mod geopositioning_procedures_model {
     #[diesel(primary_key(namespace_id, id))]
     #[table_model(
         foreign_key(
-            (namespace_id, id),
-            (
-                ::aps_procedure_statuses::procedures::namespace_id,
-                ::aps_procedure_statuses::procedures::id
-            )
-        )
-    )]
-    #[table_model(
-        foreign_key(
             (
                 geopositioning_procedure_template_namespace_id,
                 geopositioning_procedure_template_id,
@@ -1167,20 +1168,26 @@ pub mod geopositioning_procedures_model {
         #[infallible]
         status_id: String,
         /// Measured position in the WGS 84 reference system.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::sqlitegis::diesel::Geography)]
         location: Option<::sqlitegis::diesel::GeographyValue>,
         /// How the position was obtained.
+        #[table_model(database_default)]
         #[infallible]
         method_id: Option<String>,
         /// Radius in meters around `location` holding the true position with
         /// the confidence the source reports.
+        #[table_model(database_default)]
         horizontal_accuracy_m: Option<f64>,
         /// Height in meters above the WGS 84 ellipsoid that the fix reports.
+        #[table_model(database_default)]
         altitude_m: Option<f64>,
         /// Uncertainty in meters of `altitude_m`.
+        #[table_model(database_default)]
         vertical_accuracy_m: Option<f64>,
         /// When the source obtained the position.
+        #[table_model(database_default)]
         #[diesel(sql_type = ::rosetta_utc::diesel_impls::TimestampUTC)]
         fixed_at: Option<::rosetta_utc::TimestampUTC>,
         /// Archive state inherited from this resource.
@@ -1328,24 +1335,29 @@ pub mod geopositioning_procedures_model {
             ) = (
                 <Self as diesel_builders::MayGetColumn<
                     geopositioning_procedures::location,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     geopositioning_procedures::method_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     geopositioning_procedures::horizontal_accuracy_m,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     geopositioning_procedures::altitude_m,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     geopositioning_procedures::fixed_at,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
             )
                 && !(location.as_ref().is_some()
-                    || (((method_id.as_deref().is_none()
-                        && (*horizontal_accuracy_m).is_none())
-                        && (*altitude_m).is_none()) && (*fixed_at).is_none()))
+                    || (method_id.as_deref().is_none()
+                        && (*horizontal_accuracy_m).is_none() && (*altitude_m).is_none()
+                        && (*fixed_at).is_none()))
             {
                 return Err(
                     ::validation_errors::ValidationError::check_violated(
@@ -1365,10 +1377,12 @@ pub mod geopositioning_procedures_model {
                 (
                     <Self as diesel_builders::MayGetColumn<
                         geopositioning_procedures::altitude_m,
-                    >>::may_get_column_ref(self),
+                    >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                     <Self as diesel_builders::MayGetColumn<
                         geopositioning_procedures::vertical_accuracy_m,
-                    >>::may_get_column_ref(self),
+                    >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 )
                 && !((*altitude_m).is_some() || (*vertical_accuracy_m).is_none())
             {
@@ -1389,7 +1403,8 @@ pub mod geopositioning_procedures_model {
                 >>::may_get_column_ref(self),
                 <Self as diesel_builders::MayGetColumn<
                     geopositioning_procedures::location,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
             ) && !((status_id.as_str() != "completed") || location.as_ref().is_some())
             {
                 return Err(
@@ -1409,7 +1424,8 @@ pub mod geopositioning_procedures_model {
                 >>::may_get_column_ref(self),
                 <Self as diesel_builders::MayGetColumn<
                     geopositioning_procedures::method_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
             ) && !((status_id.as_str() != "completed") || method_id.as_deref().is_some())
             {
                 return Err(

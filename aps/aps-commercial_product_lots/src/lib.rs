@@ -29,24 +29,6 @@ pub mod commercial_marker_lots_model {
     #[diesel(primary_key(namespace_id, id))]
     #[table_model(
         foreign_key(
-            (namespace_id, id),
-            (
-                ::aps_commercial_product_lots::commercial_product_lots::namespace_id,
-                ::aps_commercial_product_lots::commercial_product_lots::id
-            )
-        )
-    )]
-    #[table_model(
-        foreign_key(
-            (namespace_id, id),
-            (
-                ::aps_marker_models::marker_models::namespace_id,
-                ::aps_marker_models::marker_models::id
-            )
-        )
-    )]
-    #[table_model(
-        foreign_key(
             (
                 commercial_marker_model_namespace_id,
                 commercial_marker_model_id,
@@ -477,15 +459,6 @@ pub mod commercial_product_lots_model {
     ))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[diesel(primary_key(namespace_id, id))]
-    #[table_model(
-        foreign_key(
-            (namespace_id, id),
-            (
-                ::aps_physical_asset_models::physical_asset_models::namespace_id,
-                ::aps_physical_asset_models::physical_asset_models::id
-            )
-        )
-    )]
     #[table_model(
         foreign_key(
             (

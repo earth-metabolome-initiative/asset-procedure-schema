@@ -27,15 +27,6 @@ pub mod cameras_model {
     #[diesel(primary_key(namespace_id, id))]
     #[table_model(
         foreign_key(
-            (namespace_id, id),
-            (
-                ::aps_physical_assets::physical_assets::namespace_id,
-                ::aps_physical_assets::physical_assets::id
-            )
-        )
-    )]
-    #[table_model(
-        foreign_key(
             (
                 commercial_camera_lot_namespace_id,
                 commercial_camera_lot_id,
@@ -306,15 +297,6 @@ pub mod geopositioning_devices_model {
     ))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[diesel(primary_key(namespace_id, id))]
-    #[table_model(
-        foreign_key(
-            (namespace_id, id),
-            (
-                ::aps_physical_assets::physical_assets::namespace_id,
-                ::aps_physical_assets::physical_assets::id
-            )
-        )
-    )]
     #[table_model(
         foreign_key(
             (
@@ -608,24 +590,6 @@ pub mod phone_devices_model {
     ))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[diesel(primary_key(namespace_id, id))]
-    #[table_model(
-        foreign_key(
-            (namespace_id, id),
-            (
-                ::aps_geopositioning_devices::cameras::namespace_id,
-                ::aps_geopositioning_devices::cameras::id
-            )
-        )
-    )]
-    #[table_model(
-        foreign_key(
-            (namespace_id, id),
-            (
-                ::aps_geopositioning_devices::geopositioning_devices::namespace_id,
-                ::aps_geopositioning_devices::geopositioning_devices::id
-            )
-        )
-    )]
     #[table_model(
         foreign_key(
             (

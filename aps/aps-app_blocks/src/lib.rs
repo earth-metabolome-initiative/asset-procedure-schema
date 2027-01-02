@@ -25,6 +25,7 @@ pub struct AppBlock {
     #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
     app_id: ::rosetta_uuid::Uuid,
     /// Application block expiration time, absent for an indefinite block.
+    #[table_model(database_default)]
     #[diesel(sql_type = ::rosetta_utc::diesel_impls::TimestampUTC)]
     expires_at: Option<::rosetta_utc::TimestampUTC>,
 }

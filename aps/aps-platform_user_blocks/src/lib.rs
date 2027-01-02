@@ -22,12 +22,14 @@ pub struct PlatformUserBlock {
     #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
     id: ::rosetta_uuid::Uuid,
     /// Time the block ends, or `NULL` for an indefinite block.
+    #[table_model(database_default)]
     #[infallible]
     #[diesel(sql_type = ::rosetta_utc::diesel_impls::TimestampUTC)]
     expires_at: Option<::rosetta_utc::TimestampUTC>,
     /// Why the block was imposed, a nonempty label of at most 255 characters.
     reason: String,
     /// Login session the blocked behaviour happened on, or `NULL` when none.
+    #[table_model(database_default)]
     #[infallible]
     #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
     session_id: Option<::rosetta_uuid::Uuid>,

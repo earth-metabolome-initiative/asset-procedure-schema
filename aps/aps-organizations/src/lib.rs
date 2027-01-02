@@ -753,6 +753,7 @@ pub mod apps_model {
         /// Nonempty application name, limited to 200 characters.
         name: String,
         /// Optional 32-byte application public key.
+        #[table_model(database_default)]
         public_key: Option<Vec<u8>>,
         /// Whether the application is visible to signed-in and anonymous
         /// callers.
@@ -1342,6 +1343,7 @@ pub mod invitations_model {
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         invited_by_id: ::rosetta_uuid::Uuid,
         /// Identity of the accepting user, absent until acceptance.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         accepted_by_id: Option<::rosetta_uuid::Uuid>,
@@ -1621,6 +1623,7 @@ pub mod organizations_model {
         created_by_id: ::rosetta_uuid::Uuid,
         /// The founder membership writes the admin grant that stamps
         /// `founded_at`.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_utc::diesel_impls::TimestampUTC)]
         founded_at: Option<::rosetta_utc::TimestampUTC>,
@@ -1803,10 +1806,12 @@ pub mod share_links_model {
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_id: ::rosetta_uuid::Uuid,
         /// Link expiration time, absent for a link without an expiration.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_utc::diesel_impls::TimestampUTC)]
         expires_at: Option<::rosetta_utc::TimestampUTC>,
         /// Time of link revocation, absent while unrevoked.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_utc::diesel_impls::TimestampUTC)]
         revoked_at: Option<::rosetta_utc::TimestampUTC>,
@@ -2027,10 +2032,12 @@ pub mod teams_model {
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_id: ::rosetta_uuid::Uuid,
         /// Namespace of the parent team, absent for a root team.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         parent_namespace_id: Option<::rosetta_uuid::Uuid>,
         /// Identifier of the parent team within the same organization.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         parent_id: Option<::rosetta_uuid::Uuid>,
@@ -2069,10 +2076,12 @@ pub mod teams_model {
             if let (Some(parent_namespace_id), Some(parent_id)) = (
                 <Self as diesel_builders::MayGetColumn<
                     teams::parent_namespace_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     teams::parent_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
             ) && (*parent_namespace_id).is_none() != (*parent_id).is_none()
             {
                 return Err(
@@ -2100,10 +2109,12 @@ pub mod teams_model {
                 >>::may_get_column_ref(self),
                 <Self as diesel_builders::MayGetColumn<
                     teams::parent_namespace_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     teams::parent_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
             )
                 && (match (
                     (*parent_namespace_id)

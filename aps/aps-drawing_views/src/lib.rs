@@ -357,12 +357,6 @@ pub mod drawings_model {
     #[table_model(error = ::validation_errors::ValidationError)]
     #[diesel(belongs_to(aps_table_names::TableName, foreign_key = table_name_id))]
     #[diesel(primary_key(namespace_id, id))]
-    #[table_model(
-        foreign_key(
-            (namespace_id, id),
-            (::aps_resources::resources::namespace_id, ::aps_resources::resources::id)
-        )
-    )]
     #[table_model(foreign_key((table_name_id), (::aps_table_names::table_names::id)))]
     #[table_model(default(
         aps_resources::resources::kind,
@@ -404,6 +398,7 @@ pub mod drawings_model {
         /// Name, unique within the project.
         name: String,
         /// Free-text description.
+        #[table_model(database_default)]
         description: Option<String>,
         /// SVG text of the `svgoat` asset, at most 1 MiB.
         svg: String,

@@ -102,16 +102,19 @@ pub mod catalog_function_parameters_model {
         #[infallible]
         unit_text: String,
         /// How the unit of a number argument is judged.
+        #[table_model(database_default)]
         #[infallible]
         unit_rule_id: Option<String>,
         /// Position of the number parameter whose unit this parameter follows,
         /// under the rule `parameter`.
+        #[table_model(database_default)]
         #[infallible]
         unit_position: Option<i32>,
         /// Constant `number` where `unit_position` is present.
         #[table_model(generated)]
         unit_position_value_kind_id: Option<String>,
         /// Whether a number argument must be on a ratio scale.
+        #[table_model(database_default)]
         #[infallible]
         ratio_scale: Option<bool>,
     }
@@ -229,7 +232,8 @@ pub mod catalog_function_parameters_model {
                     >>::may_get_column_ref(self),
                     <Self as diesel_builders::MayGetColumn<
                         catalog_function_parameters::unit_rule_id,
-                    >>::may_get_column_ref(self),
+                    >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 )
                 && (match (
                     match (
@@ -284,10 +288,12 @@ pub mod catalog_function_parameters_model {
                     >>::may_get_column_ref(self),
                     <Self as diesel_builders::MayGetColumn<
                         catalog_function_parameters::unit_rule_id,
-                    >>::may_get_column_ref(self),
+                    >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                     <Self as diesel_builders::MayGetColumn<
                         catalog_function_parameters::unit_position,
-                    >>::may_get_column_ref(self),
+                    >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 )
             {
                 if Some((*unit_position).is_some())
@@ -346,7 +352,8 @@ pub mod catalog_function_parameters_model {
                     >>::may_get_column_ref(self),
                     <Self as diesel_builders::MayGetColumn<
                         catalog_function_parameters::ratio_scale,
-                    >>::may_get_column_ref(self),
+                    >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 )
                 && (value_kind_id.as_str() == "number") != (*ratio_scale).is_some()
             {
@@ -1079,10 +1086,12 @@ pub mod procedure_template_constraint_arguments_model {
         #[diesel(sql_type = ::aps_authz_resource_kind::sql_types::ResourceKind)]
         root_kind: ::aps_authz_resource_kind::ResourceKind,
         /// Namespace of `variable_id`.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         variable_namespace_id: Option<::rosetta_uuid::Uuid>,
         /// Variable passed as the argument, absent for a fixed value.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         variable_id: Option<::rosetta_uuid::Uuid>,
@@ -1120,10 +1129,12 @@ pub mod procedure_template_constraint_arguments_model {
             if let (Some(variable_namespace_id), Some(variable_id)) = (
                 <Self as diesel_builders::MayGetColumn<
                     procedure_template_constraint_arguments::variable_namespace_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     procedure_template_constraint_arguments::variable_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
             ) && (*variable_namespace_id).is_none() != (*variable_id).is_none()
             {
                 return Err(
@@ -1140,7 +1151,8 @@ pub mod procedure_template_constraint_arguments_model {
             if let (Some(variable_id), Some(fixed)) = (
                 <Self as diesel_builders::MayGetColumn<
                     procedure_template_constraint_arguments::variable_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     procedure_template_constraint_arguments::fixed,
                 >>::may_get_column_ref(self),
@@ -1901,10 +1913,12 @@ pub mod procedure_template_derived_variables_model {
         #[infallible]
         result_kind_id: String,
         /// Namespace of `instructs_variable_id`.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         instructs_variable_namespace_id: Option<::rosetta_uuid::Uuid>,
         /// Input of the template whose instructed value the computed value is.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         instructs_variable_id: Option<::rosetta_uuid::Uuid>,
@@ -1939,10 +1953,12 @@ pub mod procedure_template_derived_variables_model {
             if let (Some(instructs_variable_namespace_id), Some(instructs_variable_id)) = (
                 <Self as diesel_builders::MayGetColumn<
                     procedure_template_derived_variables::instructs_variable_namespace_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     procedure_template_derived_variables::instructs_variable_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
             ) && (*instructs_variable_namespace_id).is_none()
                 != (*instructs_variable_id).is_none()
             {

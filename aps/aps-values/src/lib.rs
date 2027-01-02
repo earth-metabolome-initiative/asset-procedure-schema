@@ -1130,40 +1130,51 @@ pub mod values_model {
         #[diesel(sql_type = ::aps_public_value_storage::sql_types::ValueStorage)]
         storage_id: ::aps_public_value_storage::ValueStorage,
         /// A number.
+        #[table_model(database_default)]
         float_value: Option<f64>,
         /// An integer.
+        #[table_model(database_default)]
         #[infallible]
         integer_value: Option<i64>,
         /// A boolean.
+        #[table_model(database_default)]
         #[infallible]
         boolean_value: Option<bool>,
         /// A text, a choice, a molecular formula or a JSON document.
+        #[table_model(database_default)]
         text_value: Option<String>,
         /// An instant.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_utc::diesel_impls::TimestampUTC)]
         instant_value: Option<::rosetta_utc::TimestampUTC>,
         /// A point on the Earth.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::sqlitegis::diesel::Geography)]
         point_value: Option<::sqlitegis::diesel::GeographyValue>,
         /// A UUID.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         uuid_value: Option<::rosetta_uuid::Uuid>,
         /// Namespace of `bound_asset_model_id`.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         bound_asset_model_namespace_id: Option<::rosetta_uuid::Uuid>,
         /// Model of an asset value, or the model an `asset_model` value names.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         bound_asset_model_id: Option<::rosetta_uuid::Uuid>,
         /// Namespace of `bound_asset_id`.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         bound_asset_namespace_id: Option<::rosetta_uuid::Uuid>,
         /// Asset of an asset value, absent for an asset known by its model.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         bound_asset_id: Option<::rosetta_uuid::Uuid>,
@@ -1176,13 +1187,16 @@ pub mod values_model {
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         bound_asset_model_copy_id: Option<::rosetta_uuid::Uuid>,
         /// Role of the declaration, copied from it.
+        #[table_model(database_default)]
         #[infallible]
         role_id: Option<String>,
         /// Greatest number of characters of the declaration, copied from it.
+        #[table_model(database_default)]
         #[infallible]
         maximum_length: Option<i32>,
         /// Whether the declaration compares an instant with the clock of the
         /// server, copied from it.
+        #[table_model(database_default)]
         #[infallible]
         clock_checked: Option<bool>,
     }
@@ -1315,10 +1329,12 @@ pub mod values_model {
             if let (Some(bound_asset_model_namespace_id), Some(bound_asset_model_id)) = (
                 <Self as diesel_builders::MayGetColumn<
                     values::bound_asset_model_namespace_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     values::bound_asset_model_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
             )
                 && (*bound_asset_model_namespace_id).is_none()
                     != (*bound_asset_model_id).is_none()
@@ -1337,10 +1353,12 @@ pub mod values_model {
             if let (Some(bound_asset_namespace_id), Some(bound_asset_id)) = (
                 <Self as diesel_builders::MayGetColumn<
                     values::bound_asset_namespace_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     values::bound_asset_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
             ) && (*bound_asset_namespace_id).is_none() != (*bound_asset_id).is_none()
             {
                 return Err(
@@ -1371,31 +1389,40 @@ pub mod values_model {
                 >>::may_get_column_ref(self),
                 <Self as diesel_builders::MayGetColumn<
                     values::float_value,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     values::integer_value,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     values::boolean_value,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     values::text_value,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     values::instant_value,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     values::point_value,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     values::uuid_value,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     values::bound_asset_model_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     values::bound_asset_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
             ) {
                 if (*storage_id == ::aps_public_value_storage::ValueStorage::Float)
                     != (*float_value).is_some()
@@ -1534,30 +1561,35 @@ pub mod values_model {
                 Some(maximum_length),
                 Some(clock_checked),
             ) = (
-                <Self as diesel_builders::MayGetColumn<values::table_name_id>>::may_get_column_ref(
-                    self,
-                ),
-                <Self as diesel_builders::MayGetColumn<values::value_kind_id>>::may_get_column_ref(
-                    self,
-                ),
-                <Self as diesel_builders::MayGetColumn<values::storage_id>>::may_get_column_ref(
-                    self,
-                ),
-                <Self as diesel_builders::MayGetColumn<values::role_id>>::may_get_column_ref(self),
-                <Self as diesel_builders::MayGetColumn<values::maximum_length>>::may_get_column_ref(
-                    self,
-                ),
-                <Self as diesel_builders::MayGetColumn<values::clock_checked>>::may_get_column_ref(
-                    self,
-                ),
+                <Self as diesel_builders::MayGetColumn<
+                    values::table_name_id,
+                >>::may_get_column_ref(self),
+                <Self as diesel_builders::MayGetColumn<
+                    values::value_kind_id,
+                >>::may_get_column_ref(self),
+                <Self as diesel_builders::MayGetColumn<
+                    values::storage_id,
+                >>::may_get_column_ref(self),
+                <Self as diesel_builders::MayGetColumn<
+                    values::role_id,
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
+                <Self as diesel_builders::MayGetColumn<
+                    values::maximum_length,
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
+                <Self as diesel_builders::MayGetColumn<
+                    values::clock_checked,
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
             ) {
                 if (((*storage_id == ::aps_public_value_storage::ValueStorage::Asset)
                     || (*storage_id
                         == ::aps_public_value_storage::ValueStorage::AssetCollection))
-                    && ((*table_name_id
+                    && (*table_name_id
                         != ::aps_public_table_kind::TableKind::ProcedureTemplateOriginConditionValues)
-                        && (*table_name_id
-                            != ::aps_public_table_kind::TableKind::ProcedureTemplateConstraintArgumentValues)))
+                    && (*table_name_id
+                        != ::aps_public_table_kind::TableKind::ProcedureTemplateConstraintArgumentValues))
                     != role_id.as_deref().is_some()
                 {
                     return Err(
@@ -1573,47 +1605,63 @@ pub mod values_model {
                     );
                 }
                 if ((*storage_id == ::aps_public_value_storage::ValueStorage::Text)
-                    && ((value_kind_id.as_str() != "choice")
-                        && (value_kind_id.as_str() != "molecular_formula")))
+                    && (value_kind_id.as_str() != "choice")
+                    && (value_kind_id.as_str() != "molecular_formula"))
                     != (*maximum_length).is_some()
                 {
-                    return Err(::validation_errors::ValidationError::check_violated(
-                        <crate::values::table as ::diesel_builders::TableExt>::TABLE_NAME,
-                        &[
-                            crate::values::storage_id::NAME,
-                            crate::values::value_kind_id::NAME,
-                            crate::values::maximum_length::NAME,
-                        ],
-                        "((storage_id = 'text'::value_storage) AND (value_kind_id <> ALL(ARRAY['choice'::TEXT, 'molecular_formula'::TEXT]))) = (maximum_length IS NOT NULL)",
-                    ));
+                    return Err(
+                        ::validation_errors::ValidationError::check_violated(
+                            <crate::values::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                            &[
+                                crate::values::storage_id::NAME,
+                                crate::values::value_kind_id::NAME,
+                                crate::values::maximum_length::NAME,
+                            ],
+                            "((storage_id = 'text'::value_storage) AND (value_kind_id <> ALL(ARRAY['choice'::TEXT, 'molecular_formula'::TEXT]))) = (maximum_length IS NOT NULL)",
+                        ),
+                    );
                 }
                 if (value_kind_id.as_str() == "instant") != (*clock_checked).is_some() {
-                    return Err(::validation_errors::ValidationError::check_violated(
-                        <crate::values::table as ::diesel_builders::TableExt>::TABLE_NAME,
-                        &[crate::values::value_kind_id::NAME, crate::values::clock_checked::NAME],
-                        "(value_kind_id = 'instant'::TEXT) = (clock_checked IS NOT NULL)",
-                    ));
+                    return Err(
+                        ::validation_errors::ValidationError::check_violated(
+                            <crate::values::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                            &[
+                                crate::values::value_kind_id::NAME,
+                                crate::values::clock_checked::NAME,
+                            ],
+                            "(value_kind_id = 'instant'::TEXT) = (clock_checked IS NOT NULL)",
+                        ),
+                    );
                 }
             }
             if let (Some(text_value), Some(maximum_length)) = (
-                <Self as diesel_builders::MayGetColumn<values::text_value>>::may_get_column_ref(
-                    self,
-                ),
-                <Self as diesel_builders::MayGetColumn<values::maximum_length>>::may_get_column_ref(
-                    self,
-                ),
-            ) && text_value
-                .as_deref()
-                .map(|value| value.chars().count())
-                .zip(*maximum_length)
-                .map(|(left, right)| i128::try_from(left).unwrap_or(i128::MAX) <= i128::from(right))
-                == Some(false)
+                <Self as diesel_builders::MayGetColumn<
+                    values::text_value,
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
+                <Self as diesel_builders::MayGetColumn<
+                    values::maximum_length,
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
+            )
+                && text_value
+                    .as_deref()
+                    .map(|value| value.chars().count())
+                    .zip(*maximum_length)
+                    .map(|(left, right)| {
+                        i128::try_from(left).unwrap_or(i128::MAX) <= i128::from(right)
+                    }) == Some(false)
             {
-                return Err(::validation_errors::ValidationError::check_violated(
-                    <crate::values::table as ::diesel_builders::TableExt>::TABLE_NAME,
-                    &[crate::values::text_value::NAME, crate::values::maximum_length::NAME],
-                    "length(text_value) <= maximum_length",
-                ));
+                return Err(
+                    ::validation_errors::ValidationError::check_violated(
+                        <crate::values::table as ::diesel_builders::TableExt>::TABLE_NAME,
+                        &[
+                            crate::values::text_value::NAME,
+                            crate::values::maximum_length::NAME,
+                        ],
+                        "length(text_value) <= maximum_length",
+                    ),
+                );
             }
             if let (Some(value_kind_id), Some(text_value)) = (
                 <Self as diesel_builders::MayGetColumn<values::value_kind_id>>::may_get_column_ref(
@@ -1621,7 +1669,8 @@ pub mod values_model {
                 ),
                 <Self as diesel_builders::MayGetColumn<values::text_value>>::may_get_column_ref(
                     self,
-                ),
+                )
+                .or(Some(&None)),
             ) && (match (
                 Some(value_kind_id.as_str() != "json"),
                 text_value
@@ -1645,7 +1694,8 @@ pub mod values_model {
                 ),
                 <Self as diesel_builders::MayGetColumn<values::text_value>>::may_get_column_ref(
                     self,
-                ),
+                )
+                .or(Some(&None)),
             ) && (match (
                 Some(value_kind_id.as_str() != "molecular_formula"),
                 text_value.as_deref().map(|argument0| {

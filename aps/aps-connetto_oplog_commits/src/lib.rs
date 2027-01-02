@@ -32,6 +32,7 @@ pub struct ConnettoOplogCommit {
     #[infallible]
     end_lsn: i64,
     /// Transaction identifier below which the transaction index is truncated.
+    #[table_model(database_default)]
     #[infallible]
     xid_horizon: Option<i64>,
     /// Whether the waking-query engine has stored its first receipt for the

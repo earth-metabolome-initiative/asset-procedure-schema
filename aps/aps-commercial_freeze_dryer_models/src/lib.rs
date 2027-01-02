@@ -29,24 +29,6 @@ pub mod commercial_freeze_dryer_lots_model {
     #[diesel(primary_key(namespace_id, id))]
     #[table_model(
         foreign_key(
-            (namespace_id, id),
-            (
-                ::aps_commercial_product_lots::commercial_product_lots::namespace_id,
-                ::aps_commercial_product_lots::commercial_product_lots::id
-            )
-        )
-    )]
-    #[table_model(
-        foreign_key(
-            (namespace_id, id),
-            (
-                ::aps_freeze_dryer_models::freeze_dryer_models::namespace_id,
-                ::aps_freeze_dryer_models::freeze_dryer_models::id
-            )
-        )
-    )]
-    #[table_model(
-        foreign_key(
             (
                 commercial_freeze_dryer_model_namespace_id,
                 commercial_freeze_dryer_model_id,
@@ -505,24 +487,6 @@ pub mod commercial_freeze_dryer_models_model {
     #[diesel(primary_key(namespace_id, id))]
     #[table_model(
         foreign_key(
-            (namespace_id, id),
-            (
-                ::aps_marker_models::commercial_products::namespace_id,
-                ::aps_marker_models::commercial_products::id
-            )
-        )
-    )]
-    #[table_model(
-        foreign_key(
-            (namespace_id, id),
-            (
-                ::aps_freeze_dryer_models::freeze_dryer_models::namespace_id,
-                ::aps_freeze_dryer_models::freeze_dryer_models::id
-            )
-        )
-    )]
-    #[table_model(
-        foreign_key(
             (
                 freeze_dryer_model_namespace_id,
                 freeze_dryer_model_id,
@@ -962,15 +926,6 @@ pub mod freeze_dryers_model {
     ))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[diesel(primary_key(namespace_id, id))]
-    #[table_model(
-        foreign_key(
-            (namespace_id, id),
-            (
-                ::aps_physical_assets::physical_assets::namespace_id,
-                ::aps_physical_assets::physical_assets::id
-            )
-        )
-    )]
     #[table_model(
         foreign_key(
             (

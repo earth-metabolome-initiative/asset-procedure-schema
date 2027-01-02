@@ -232,32 +232,39 @@ pub mod connetto_file_manifests_model {
         created_at: ::rosetta_utc::TimestampUTC,
         /// User who uploaded the file, exclusive with the share link and the
         /// installation.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         uploader_user_id: Option<::rosetta_uuid::Uuid>,
         /// Namespace of the share link the file was uploaded under.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         uploader_share_link_namespace_id: Option<::rosetta_uuid::Uuid>,
         /// Share link the file was uploaded under, within its namespace.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         uploader_share_link_id: Option<::rosetta_uuid::Uuid>,
         /// Namespace of the installation that uploaded the file.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         uploader_installation_namespace_id: Option<::rosetta_uuid::Uuid>,
         /// Installation that uploaded the file, within its namespace.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         uploader_installation_id: Option<::rosetta_uuid::Uuid>,
         /// Key of the share link or installation that uploaded the file,
         /// matching the key of its attachments.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         uploader_key: Option<::rosetta_uuid::Uuid>,
         /// Another account whose device carried the upload for the uploader,
         /// `NULL` for the uploader's own upload.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         carried_by_user_id: Option<::rosetta_uuid::Uuid>,
@@ -309,10 +316,12 @@ pub mod connetto_file_manifests_model {
             if let (Some(uploader_share_link_namespace_id), Some(uploader_share_link_id)) = (
                 <Self as diesel_builders::MayGetColumn<
                     connetto_file_manifests::uploader_share_link_namespace_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     connetto_file_manifests::uploader_share_link_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
             ) && (*uploader_share_link_namespace_id).is_none()
                 != (*uploader_share_link_id).is_none()
             {
@@ -330,10 +339,12 @@ pub mod connetto_file_manifests_model {
             if let (Some(uploader_installation_namespace_id), Some(uploader_installation_id)) = (
                 <Self as diesel_builders::MayGetColumn<
                     connetto_file_manifests::uploader_installation_namespace_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     connetto_file_manifests::uploader_installation_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
             ) && (*uploader_installation_namespace_id).is_none()
                 != (*uploader_installation_id).is_none()
             {
@@ -355,18 +366,24 @@ pub mod connetto_file_manifests_model {
             ) = (
                 <Self as diesel_builders::MayGetColumn<
                     connetto_file_manifests::uploader_user_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     connetto_file_manifests::uploader_share_link_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     connetto_file_manifests::uploader_installation_id,
-                >>::may_get_column_ref(self),
-            ) && !(((((*uploader_user_id).is_some() && (*uploader_share_link_id).is_none())
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
+            ) && !(((*uploader_user_id).is_some()
+                && (*uploader_share_link_id).is_none()
                 && (*uploader_installation_id).is_none())
-                || (((*uploader_user_id).is_none() && (*uploader_share_link_id).is_some())
-                    && (*uploader_installation_id).is_none()))
-                || (((*uploader_user_id).is_none() && (*uploader_share_link_id).is_none())
+                || ((*uploader_user_id).is_none()
+                    && (*uploader_share_link_id).is_some()
+                    && (*uploader_installation_id).is_none())
+                || ((*uploader_user_id).is_none()
+                    && (*uploader_share_link_id).is_none()
                     && (*uploader_installation_id).is_some()))
             {
                 return Err(

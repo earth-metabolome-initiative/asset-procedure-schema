@@ -252,11 +252,13 @@ pub mod procedure_branch_decisions_model {
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         chosen_template_id: ::rosetta_uuid::Uuid,
         /// Namespace of `proposed_template_id`.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         proposed_template_namespace_id: Option<::rosetta_uuid::Uuid>,
         /// Alternative the rules of the step proposed, absent when they
         /// proposed none.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         proposed_template_id: Option<::rosetta_uuid::Uuid>,
@@ -270,10 +272,12 @@ pub mod procedure_branch_decisions_model {
             if let (Some(proposed_template_namespace_id), Some(proposed_template_id)) = (
                 <Self as diesel_builders::MayGetColumn<
                     procedure_branch_decisions::proposed_template_namespace_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     procedure_branch_decisions::proposed_template_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
             ) && (*proposed_template_namespace_id).is_none() != (*proposed_template_id).is_none()
             {
                 return Err(
@@ -485,38 +489,47 @@ pub mod procedure_decision_evaluation_inputs_model {
         /// Name the rule read.
         read_name: String,
         /// Namespace of `value_id`.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         value_namespace_id: Option<::rosetta_uuid::Uuid>,
         /// Value read, at the version the evaluation saw.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         value_id: Option<::rosetta_uuid::Uuid>,
         /// Namespace of `value_resource_id`.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         value_resource_namespace_id: Option<::rosetta_uuid::Uuid>,
         /// Resource owning the value read.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         value_resource_id: Option<::rosetta_uuid::Uuid>,
         /// Instant the device read for `now`.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_utc::diesel_impls::TimestampUTC)]
         now_instant: Option<::rosetta_utc::TimestampUTC>,
         /// Namespace of `unwritten_variable_id`.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         unwritten_variable_namespace_id: Option<::rosetta_uuid::Uuid>,
         /// Variable read before any value of it was written.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         unwritten_variable_id: Option<::rosetta_uuid::Uuid>,
         /// Namespace of `unwritten_variable_template_id`.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         unwritten_variable_template_namespace_id: Option<::rosetta_uuid::Uuid>,
         /// Template of the unwritten variable.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         unwritten_variable_template_id: Option<::rosetta_uuid::Uuid>,
@@ -571,16 +584,20 @@ pub mod procedure_decision_evaluation_inputs_model {
             ) = (
                 <Self as diesel_builders::MayGetColumn<
                     procedure_decision_evaluation_inputs::value_namespace_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     procedure_decision_evaluation_inputs::value_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     procedure_decision_evaluation_inputs::value_resource_namespace_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     procedure_decision_evaluation_inputs::value_resource_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
             ) {
                 if (*value_namespace_id).is_none() != (*value_id).is_none() {
                     return Err(
@@ -627,16 +644,20 @@ pub mod procedure_decision_evaluation_inputs_model {
             ) = (
                 <Self as diesel_builders::MayGetColumn<
                     procedure_decision_evaluation_inputs::unwritten_variable_namespace_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     procedure_decision_evaluation_inputs::unwritten_variable_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     procedure_decision_evaluation_inputs::unwritten_variable_template_namespace_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     procedure_decision_evaluation_inputs::unwritten_variable_template_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
             ) {
                 if (*unwritten_variable_namespace_id).is_none()
                     != (*unwritten_variable_id).is_none()
@@ -684,18 +705,24 @@ pub mod procedure_decision_evaluation_inputs_model {
             if let (Some(value_id), Some(now_instant), Some(unwritten_variable_id)) = (
                 <Self as diesel_builders::MayGetColumn<
                     procedure_decision_evaluation_inputs::value_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     procedure_decision_evaluation_inputs::now_instant,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     procedure_decision_evaluation_inputs::unwritten_variable_id,
-                >>::may_get_column_ref(self),
-            ) && !(((((*value_id).is_some() && (*now_instant).is_none())
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
+            ) && !(((*value_id).is_some()
+                && (*now_instant).is_none()
                 && (*unwritten_variable_id).is_none())
-                || (((*value_id).is_none() && (*now_instant).is_some())
-                    && (*unwritten_variable_id).is_none()))
-                || (((*value_id).is_none() && (*now_instant).is_none())
+                || ((*value_id).is_none()
+                    && (*now_instant).is_some()
+                    && (*unwritten_variable_id).is_none())
+                || ((*value_id).is_none()
+                    && (*now_instant).is_none()
                     && (*unwritten_variable_id).is_some()))
             {
                 return Err(
@@ -1055,30 +1082,38 @@ pub mod procedure_decision_evaluations_model {
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         value_resource_id: ::rosetta_uuid::Uuid,
         /// Namespace of `chosen_template_id`.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         chosen_template_namespace_id: Option<::rosetta_uuid::Uuid>,
         /// Alternative a branch decision takes on evaluation.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         chosen_template_id: Option<::rosetta_uuid::Uuid>,
         /// Outcome a loop decision takes on evaluation.
+        #[table_model(database_default)]
         #[infallible]
         outcome_id: Option<String>,
         /// Whether a failure decision fails the sample on evaluation.
+        #[table_model(database_default)]
         #[infallible]
         failed: Option<bool>,
         /// Why the outcome differs from the decision.
+        #[table_model(database_default)]
         reason: Option<String>,
         /// connetto user who confirmed the outcome.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         confirmed_by_id: Option<::rosetta_uuid::Uuid>,
         /// Namespace of `confirmed_by_installation_id`.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         confirmed_by_installation_namespace_id: Option<::rosetta_uuid::Uuid>,
         /// connetto app installation that confirmed the outcome.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         confirmed_by_installation_id: Option<::rosetta_uuid::Uuid>,
@@ -1166,10 +1201,12 @@ pub mod procedure_decision_evaluations_model {
             if let (Some(chosen_template_namespace_id), Some(chosen_template_id)) = (
                 <Self as diesel_builders::MayGetColumn<
                     procedure_decision_evaluations::chosen_template_namespace_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     procedure_decision_evaluations::chosen_template_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
             ) && (*chosen_template_namespace_id).is_none() != (*chosen_template_id).is_none()
             {
                 return Err(
@@ -1189,10 +1226,12 @@ pub mod procedure_decision_evaluations_model {
             ) = (
                 <Self as diesel_builders::MayGetColumn<
                     procedure_decision_evaluations::confirmed_by_installation_namespace_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     procedure_decision_evaluations::confirmed_by_installation_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
             ) && (*confirmed_by_installation_namespace_id).is_none()
                 != (*confirmed_by_installation_id).is_none()
             {
@@ -1210,10 +1249,12 @@ pub mod procedure_decision_evaluations_model {
             if let (Some(confirmed_by_id), Some(confirmed_by_installation_id)) = (
                 <Self as diesel_builders::MayGetColumn<
                     procedure_decision_evaluations::confirmed_by_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     procedure_decision_evaluations::confirmed_by_installation_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
             ) && (*confirmed_by_id).is_some() == (*confirmed_by_installation_id).is_some()
             {
                 return Err(
@@ -1527,38 +1568,47 @@ pub mod procedure_decision_inputs_model {
         /// Name the rule read.
         read_name: String,
         /// Namespace of `value_id`.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         value_namespace_id: Option<::rosetta_uuid::Uuid>,
         /// Value read, at the version the decision saw.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         value_id: Option<::rosetta_uuid::Uuid>,
         /// Namespace of `value_resource_id`.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         value_resource_namespace_id: Option<::rosetta_uuid::Uuid>,
         /// Resource owning the value read.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         value_resource_id: Option<::rosetta_uuid::Uuid>,
         /// Instant the device read for `now`.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_utc::diesel_impls::TimestampUTC)]
         now_instant: Option<::rosetta_utc::TimestampUTC>,
         /// Namespace of `unwritten_variable_id`.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         unwritten_variable_namespace_id: Option<::rosetta_uuid::Uuid>,
         /// Variable read before any value of it was written.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         unwritten_variable_id: Option<::rosetta_uuid::Uuid>,
         /// Namespace of `unwritten_variable_template_id`.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         unwritten_variable_template_namespace_id: Option<::rosetta_uuid::Uuid>,
         /// Template of the unwritten variable.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         unwritten_variable_template_id: Option<::rosetta_uuid::Uuid>,
@@ -1613,16 +1663,20 @@ pub mod procedure_decision_inputs_model {
             ) = (
                 <Self as diesel_builders::MayGetColumn<
                     procedure_decision_inputs::value_namespace_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     procedure_decision_inputs::value_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     procedure_decision_inputs::value_resource_namespace_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     procedure_decision_inputs::value_resource_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
             ) {
                 if (*value_namespace_id).is_none() != (*value_id).is_none() {
                     return Err(
@@ -1671,16 +1725,20 @@ pub mod procedure_decision_inputs_model {
             ) = (
                 <Self as diesel_builders::MayGetColumn<
                     procedure_decision_inputs::unwritten_variable_namespace_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     procedure_decision_inputs::unwritten_variable_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     procedure_decision_inputs::unwritten_variable_template_namespace_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     procedure_decision_inputs::unwritten_variable_template_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
             ) {
                 if (*unwritten_variable_namespace_id).is_none()
                     != (*unwritten_variable_id).is_none()
@@ -1728,19 +1786,22 @@ pub mod procedure_decision_inputs_model {
             if let (Some(value_id), Some(now_instant), Some(unwritten_variable_id)) = (
                 <Self as diesel_builders::MayGetColumn<
                     procedure_decision_inputs::value_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     procedure_decision_inputs::now_instant,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     procedure_decision_inputs::unwritten_variable_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
             )
-                && !(((((*value_id).is_some() && (*now_instant).is_none())
+                && !(((*value_id).is_some() && (*now_instant).is_none()
                     && (*unwritten_variable_id).is_none())
-                    || (((*value_id).is_none() && (*now_instant).is_some())
-                        && (*unwritten_variable_id).is_none()))
-                    || (((*value_id).is_none() && (*now_instant).is_none())
+                    || ((*value_id).is_none() && (*now_instant).is_some()
+                        && (*unwritten_variable_id).is_none())
+                    || ((*value_id).is_none() && (*now_instant).is_none()
                         && (*unwritten_variable_id).is_some()))
             {
                 return Err(
@@ -2068,20 +2129,24 @@ pub mod procedure_decisions_model {
         #[infallible]
         iteration: i64,
         /// Namespace of `for_each_value_id`.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         for_each_value_namespace_id: Option<::rosetta_uuid::Uuid>,
         /// Collection value of the parent run holding the sample, absent for a
         /// step without a collection.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         for_each_value_id: Option<::rosetta_uuid::Uuid>,
         /// Namespace of `for_each_asset_id`.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         for_each_asset_namespace_id: Option<::rosetta_uuid::Uuid>,
         /// Sample the decision is taken for, absent for a decision of the step
         /// as a whole.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         for_each_asset_id: Option<::rosetta_uuid::Uuid>,
@@ -2102,16 +2167,20 @@ pub mod procedure_decisions_model {
         attempt: i32,
         /// Why the performer decided otherwise than the proposal, or decided
         /// without one.
+        #[table_model(database_default)]
         override_reason: Option<String>,
         /// connetto user who decided.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         decided_by_id: Option<::rosetta_uuid::Uuid>,
         /// Namespace of `decided_by_installation_id`.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         decided_by_installation_namespace_id: Option<::rosetta_uuid::Uuid>,
         /// connetto app installation that decided.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         decided_by_installation_id: Option<::rosetta_uuid::Uuid>,
@@ -2229,10 +2298,12 @@ pub mod procedure_decisions_model {
                 (
                     <Self as diesel_builders::MayGetColumn<
                         procedure_decisions::for_each_value_namespace_id,
-                    >>::may_get_column_ref(self),
+                    >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                     <Self as diesel_builders::MayGetColumn<
                         procedure_decisions::for_each_value_id,
-                    >>::may_get_column_ref(self),
+                    >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 )
                 && (*for_each_value_namespace_id).is_none() != (*for_each_value_id).is_none()
             {
@@ -2249,10 +2320,12 @@ pub mod procedure_decisions_model {
                 (
                     <Self as diesel_builders::MayGetColumn<
                         procedure_decisions::for_each_asset_namespace_id,
-                    >>::may_get_column_ref(self),
+                    >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                     <Self as diesel_builders::MayGetColumn<
                         procedure_decisions::for_each_asset_id,
-                    >>::may_get_column_ref(self),
+                    >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 )
                 && (*for_each_asset_namespace_id).is_none() != (*for_each_asset_id).is_none()
             {
@@ -2290,10 +2363,12 @@ pub mod procedure_decisions_model {
             if let (Some(decided_by_installation_namespace_id), Some(decided_by_installation_id)) = (
                 <Self as diesel_builders::MayGetColumn<
                     procedure_decisions::decided_by_installation_namespace_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     procedure_decisions::decided_by_installation_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
             ) && (*decided_by_installation_namespace_id).is_none()
                 != (*decided_by_installation_id).is_none()
             {
@@ -2584,9 +2659,11 @@ pub mod procedure_failure_decisions_model {
         failed: bool,
         /// What the failure rule or a passed time limit proposed, absent for a
         /// failure decided by hand.
+        #[table_model(database_default)]
         #[infallible]
         proposed_failed: Option<bool>,
         /// Free-text note, the reason of a failure decided by hand.
+        #[table_model(database_default)]
         note: Option<String>,
     }
     impl ::diesel_builders::ValidateColumn<procedure_failure_decisions::note>
@@ -2628,13 +2705,13 @@ pub mod procedure_failure_decisions_model {
                 >>::may_get_column_ref(self),
                 <Self as diesel_builders::MayGetColumn<
                     procedure_failure_decisions::proposed_failed,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     procedure_failure_decisions::note,
-                >>::may_get_column_ref(self),
-            )
-                && !((!*failed || (*proposed_failed).is_some())
-                    || note.as_deref().is_some())
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
+            ) && !(!*failed || (*proposed_failed).is_some() || note.as_deref().is_some())
             {
                 return Err(
                     ::validation_errors::ValidationError::check_violated(
@@ -2814,9 +2891,11 @@ pub mod procedure_loop_decisions_model {
         #[infallible]
         outcome_id: String,
         /// Outcome the decision rule proposed, absent when it proposed none.
+        #[table_model(database_default)]
         #[infallible]
         proposed_outcome_id: Option<String>,
         /// Free-text note, the reason of a failure.
+        #[table_model(database_default)]
         note: Option<String>,
     }
     impl ::diesel_builders::ValidateColumn<procedure_loop_decisions::note>
@@ -2858,7 +2937,8 @@ pub mod procedure_loop_decisions_model {
                 >>::may_get_column_ref(self),
                 <Self as diesel_builders::MayGetColumn<
                     procedure_loop_decisions::note,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
             ) && !((outcome_id.as_str() != "failed") || note.as_deref().is_some())
             {
                 return Err(
@@ -3026,6 +3106,7 @@ pub mod procedure_skip_decisions_model {
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         parent_procedure_id: ::rosetta_uuid::Uuid,
         /// Free-text note, why the step is skipped.
+        #[table_model(database_default)]
         note: Option<String>,
     }
     impl ::diesel_builders::ValidateColumn<procedure_skip_decisions::note>

@@ -886,12 +886,6 @@ pub mod procedure_templates_model {
     #[diesel(primary_key(namespace_id, id))]
     #[table_model(
         foreign_key(
-            (namespace_id, id),
-            (::aps_resources::resources::namespace_id, ::aps_resources::resources::id)
-        )
-    )]
-    #[table_model(
-        foreign_key(
             (
                 organization_namespace_id,
                 organization_id,
@@ -1030,8 +1024,10 @@ pub mod procedure_templates_model {
         /// among the live templates of the project.
         name: String,
         /// Free-text description of what the procedure achieves.
+        #[table_model(database_default)]
         description: Option<String>,
         /// Instruction a person follows to perform the procedure.
+        #[table_model(database_default)]
         instruction: Option<String>,
         /// Lifecycle state, `draft`, `published` or `deprecated`.
         #[table_model(database_default)]
@@ -1044,14 +1040,17 @@ pub mod procedure_templates_model {
         #[table_model(database_default)]
         version: i32,
         /// Namespace of `previous_version_id`.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         previous_version_namespace_id: Option<::rosetta_uuid::Uuid>,
         /// Published version this draft revises, absent on the first version.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         previous_version_id: Option<::rosetta_uuid::Uuid>,
         /// Version number of `previous_version_id`.
+        #[table_model(database_default)]
         #[infallible]
         previous_version: Option<i32>,
         /// Namespace of `first_version_id`.
@@ -1228,10 +1227,10 @@ pub mod procedure_templates_model {
             kind: &::aps_authz_resource_kind::ResourceKind,
         ) -> Result<(), Self::Error> {
             use diesel::Column;
-            if !(((((*kind == ::aps_authz_resource_kind::ResourceKind::Ownable)
-                || (*kind == ::aps_authz_resource_kind::ResourceKind::Fork))
-                || (*kind == ::aps_authz_resource_kind::ResourceKind::Savepoint))
-                || (*kind == ::aps_authz_resource_kind::ResourceKind::Proposal))
+            if !((*kind == ::aps_authz_resource_kind::ResourceKind::Ownable)
+                || (*kind == ::aps_authz_resource_kind::ResourceKind::Fork)
+                || (*kind == ::aps_authz_resource_kind::ResourceKind::Savepoint)
+                || (*kind == ::aps_authz_resource_kind::ResourceKind::Proposal)
                 || (*kind == ::aps_authz_resource_kind::ResourceKind::Revision))
             {
                 return Err(::validation_errors::ValidationError::check_violated(
@@ -1253,10 +1252,12 @@ pub mod procedure_templates_model {
                 (
                     <Self as diesel_builders::MayGetColumn<
                         procedure_templates::previous_version_namespace_id,
-                    >>::may_get_column_ref(self),
+                    >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                     <Self as diesel_builders::MayGetColumn<
                         procedure_templates::previous_version_id,
-                    >>::may_get_column_ref(self),
+                    >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 )
                 && (*previous_version_namespace_id).is_none() != (*previous_version_id).is_none()
             {
@@ -1275,7 +1276,8 @@ pub mod procedure_templates_model {
                 >>::may_get_column_ref(self),
                 <Self as diesel_builders::MayGetColumn<
                     procedure_templates::previous_version_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
             ) && (*previous_version_id).is_none() != (*version == 1i32)
             {
                 return Err(
@@ -1293,10 +1295,12 @@ pub mod procedure_templates_model {
                 (
                     <Self as diesel_builders::MayGetColumn<
                         procedure_templates::previous_version_id,
-                    >>::may_get_column_ref(self),
+                    >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                     <Self as diesel_builders::MayGetColumn<
                         procedure_templates::previous_version,
-                    >>::may_get_column_ref(self),
+                    >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 )
                 && (*previous_version_id).is_none() != (*previous_version).is_none()
             {
@@ -1315,7 +1319,8 @@ pub mod procedure_templates_model {
                 >>::may_get_column_ref(self),
                 <Self as diesel_builders::MayGetColumn<
                     procedure_templates::previous_version,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
             )
                 && Some(*version)
                     .zip(
@@ -1352,7 +1357,8 @@ pub mod procedure_templates_model {
                 >>::may_get_column_ref(self),
                 <Self as diesel_builders::MayGetColumn<
                     procedure_templates::previous_version_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     procedure_templates::first_version_namespace_id,
                 >>::may_get_column_ref(self),
@@ -1363,8 +1369,8 @@ pub mod procedure_templates_model {
                     procedure_templates::kind,
                 >>::may_get_column_ref(self),
             )
-                && !(((*previous_version_id).is_some()
-                    || (*kind != ::aps_authz_resource_kind::ResourceKind::Ownable))
+                && !((*previous_version_id).is_some()
+                    || (*kind != ::aps_authz_resource_kind::ResourceKind::Ownable)
                     || ((*first_version_namespace_id == *namespace_id)
                         && (*first_version_id == *id)))
             {

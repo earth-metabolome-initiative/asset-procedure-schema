@@ -172,12 +172,6 @@ pub mod assets_model {
     #[table_model(error = ::validation_errors::ValidationError)]
     #[diesel(belongs_to(aps_table_names::TableName, foreign_key = table_name_id))]
     #[diesel(primary_key(namespace_id, id))]
-    #[table_model(
-        foreign_key(
-            (namespace_id, id),
-            (::aps_resources::resources::namespace_id, ::aps_resources::resources::id)
-        )
-    )]
     #[table_model(foreign_key((table_name_id), (::aps_table_names::table_names::id)))]
     #[table_model(
         foreign_key(
@@ -272,6 +266,7 @@ pub mod assets_model {
         /// Name, unique within the project.
         name: String,
         /// Free-text description.
+        #[table_model(database_default)]
         description: Option<String>,
         /// Archive state inherited from this resource.
         #[same_as(aps_resources::resources::archived)]

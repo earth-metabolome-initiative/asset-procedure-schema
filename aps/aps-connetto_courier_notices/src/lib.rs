@@ -39,6 +39,7 @@ pub struct ConnettoCourierNotice {
     outcome: ::aps_public_connetto_settle_outcome::ConnettoSettleOutcome,
     /// JSON object detailing a rejection or a conflict, `NULL` for an applied
     /// write.
+    #[table_model(database_default)]
     #[diesel(sql_type = ::diesel::sql_types::Jsonb)]
     detail: Option<::serde_json::Value>,
 }
@@ -113,7 +114,8 @@ impl ::diesel_builders::ValidateRecord<connetto_courier_notices::table>
             >>::may_get_column_ref(self),
             <Self as diesel_builders::MayGetColumn<
                 connetto_courier_notices::detail,
-            >>::may_get_column_ref(self),
+            >>::may_get_column_ref(self)
+                .or(Some(&None)),
         )
             && (*outcome
                 == ::aps_public_connetto_settle_outcome::ConnettoSettleOutcome::Applied)

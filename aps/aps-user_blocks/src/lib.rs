@@ -28,6 +28,7 @@ pub struct UserBlock {
     #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
     user_id: ::rosetta_uuid::Uuid,
     /// User block expiration time, absent for an indefinite block.
+    #[table_model(database_default)]
     #[diesel(sql_type = ::rosetta_utc::diesel_impls::TimestampUTC)]
     expires_at: Option<::rosetta_utc::TimestampUTC>,
 }

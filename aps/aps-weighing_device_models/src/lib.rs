@@ -23,15 +23,6 @@ pub mod fractioning_procedure_templates_model {
     #[diesel(primary_key(namespace_id, id))]
     #[table_model(
         foreign_key(
-            (namespace_id, id),
-            (
-                ::aps_procedure_templates::procedure_templates::namespace_id,
-                ::aps_procedure_templates::procedure_templates::id
-            )
-        )
-    )]
-    #[table_model(
-        foreign_key(
             (
                 source_sample_slot_namespace_id,
                 source_sample_slot_id,
@@ -915,15 +906,6 @@ pub mod fractioning_procedures_model {
     #[diesel(primary_key(namespace_id, id))]
     #[table_model(
         foreign_key(
-            (namespace_id, id),
-            (
-                ::aps_procedure_statuses::procedures::namespace_id,
-                ::aps_procedure_statuses::procedures::id
-            )
-        )
-    )]
-    #[table_model(
-        foreign_key(
             (
                 fractioning_procedure_template_namespace_id,
                 fractioning_procedure_template_id,
@@ -1005,6 +987,7 @@ pub mod fractioning_procedures_model {
         #[infallible]
         status_id: String,
         /// Mass in kilograms.
+        #[table_model(database_default)]
         mass_kg: Option<f64>,
         /// Archive state inherited from this resource.
         #[same_as(aps_procedure_statuses::procedures::archived)]
@@ -1061,7 +1044,8 @@ pub mod fractioning_procedures_model {
                 >>::may_get_column_ref(self),
                 <Self as diesel_builders::MayGetColumn<
                     fractioning_procedures::mass_kg,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
             ) && !((status_id.as_str() != "completed") || (*mass_kg).is_some())
             {
                 return Err(
@@ -1265,15 +1249,6 @@ pub mod weighing_device_models_model {
     ))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[diesel(primary_key(namespace_id, id))]
-    #[table_model(
-        foreign_key(
-            (namespace_id, id),
-            (
-                ::aps_physical_asset_models::physical_asset_models::namespace_id,
-                ::aps_physical_asset_models::physical_asset_models::id
-            )
-        )
-    )]
     #[table_model(default(
         aps_resources::resources::kind,
         ::aps_authz_resource_kind::ResourceKind::Ownable
@@ -1577,15 +1552,6 @@ pub mod weighing_devices_model {
     #[diesel(primary_key(namespace_id, id))]
     #[table_model(
         foreign_key(
-            (namespace_id, id),
-            (
-                ::aps_physical_assets::physical_assets::namespace_id,
-                ::aps_physical_assets::physical_assets::id
-            )
-        )
-    )]
-    #[table_model(
-        foreign_key(
             (
                 weighing_device_model_namespace_id,
                 weighing_device_model_id,
@@ -1865,15 +1831,6 @@ pub mod weighing_procedure_templates_model {
     ))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[diesel(primary_key(namespace_id, id))]
-    #[table_model(
-        foreign_key(
-            (namespace_id, id),
-            (
-                ::aps_procedure_templates::procedure_templates::namespace_id,
-                ::aps_procedure_templates::procedure_templates::id
-            )
-        )
-    )]
     #[table_model(
         foreign_key(
             (
@@ -2303,15 +2260,6 @@ pub mod weighing_procedures_model {
     #[diesel(primary_key(namespace_id, id))]
     #[table_model(
         foreign_key(
-            (namespace_id, id),
-            (
-                ::aps_procedure_statuses::procedures::namespace_id,
-                ::aps_procedure_statuses::procedures::id
-            )
-        )
-    )]
-    #[table_model(
-        foreign_key(
             (
                 weighing_procedure_template_namespace_id,
                 weighing_procedure_template_id,
@@ -2393,6 +2341,7 @@ pub mod weighing_procedures_model {
         #[infallible]
         status_id: String,
         /// Mass in kilograms.
+        #[table_model(database_default)]
         mass_kg: Option<f64>,
         /// Archive state inherited from this resource.
         #[same_as(aps_procedure_statuses::procedures::archived)]
@@ -2444,7 +2393,8 @@ pub mod weighing_procedures_model {
                 >>::may_get_column_ref(self),
                 <Self as diesel_builders::MayGetColumn<
                     weighing_procedures::mass_kg,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
             ) && !((status_id.as_str() != "completed") || (*mass_kg).is_some())
             {
                 return Err(

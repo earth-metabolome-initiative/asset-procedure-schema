@@ -183,6 +183,7 @@ pub mod connetto_settlements_model {
         outcome: ::aps_public_connetto_settle_outcome::ConnettoSettleOutcome,
         /// JSON object detailing a rejection or a conflict, `NULL` for an
         /// applied write.
+        #[table_model(database_default)]
         #[diesel(sql_type = ::diesel::sql_types::Jsonb)]
         detail: Option<::serde_json::Value>,
         /// Delivery path that settled the write.
@@ -285,7 +286,8 @@ pub mod connetto_settlements_model {
                 >>::may_get_column_ref(self),
                 <Self as diesel_builders::MayGetColumn<
                     connetto_settlements::detail,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
             )
                 && (*outcome
                     == ::aps_public_connetto_settle_outcome::ConnettoSettleOutcome::Applied)
@@ -406,28 +408,34 @@ pub mod connetto_writers_model {
         id: i64,
         /// Account the writer belongs to, kept after the account is erased, or
         /// `NULL` for an anonymous caller.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         user_id: Option<::rosetta_uuid::Uuid>,
         /// Login session holding a number writer issued to a caller with no
         /// identity.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         session_id: Option<::rosetta_uuid::Uuid>,
         /// 32-byte identifier of the device key of a device writer.
+        #[table_model(database_default)]
         device_key: Option<Vec<u8>>,
         /// Highest settled sequence, `0` before the first settlement.
         #[table_model(database_default)]
         frontier: i64,
         /// 32-byte chain hash of the frontier entry, `NULL` before the first
         /// settlement.
+        #[table_model(database_default)]
         head: Option<Vec<u8>>,
         /// Time the writer retired, stamped by the database, or `NULL` while it
         /// writes.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_utc::diesel_impls::TimestampUTC)]
         retired_at: Option<::rosetta_utc::TimestampUTC>,
         /// 32-byte hash of the secret a number writer is issued under.
+        #[table_model(database_default)]
         secret_hash: Option<Vec<u8>>,
     }
     ::diesel_builders::prelude::unique_index!(connetto_writers::device_key);
@@ -511,7 +519,8 @@ pub mod connetto_writers_model {
                 >>::may_get_column_ref(self),
                 <Self as diesel_builders::MayGetColumn<
                     connetto_writers::head,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
             ) && (*frontier == 0i64) != head.as_ref().is_none()
             {
                 return Err(
@@ -528,10 +537,12 @@ pub mod connetto_writers_model {
             if let (Some(device_key), Some(secret_hash)) = (
                 <Self as diesel_builders::MayGetColumn<
                     connetto_writers::device_key,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     connetto_writers::secret_hash,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
             ) && !(device_key.as_ref().is_none() || secret_hash.as_ref().is_none())
             {
                 return Err(
@@ -548,13 +559,16 @@ pub mod connetto_writers_model {
             if let (Some(user_id), Some(session_id), Some(device_key)) = (
                 <Self as diesel_builders::MayGetColumn<
                     connetto_writers::user_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     connetto_writers::session_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     connetto_writers::device_key,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
             )
                 && !((*session_id).is_none()
                     || (device_key.as_ref().is_none() && (*user_id).is_none()))

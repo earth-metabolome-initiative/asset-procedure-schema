@@ -179,10 +179,13 @@ pub mod procedure_parameter_values_model {
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_id: ::rosetta_uuid::Uuid,
         /// Value of a number parameter, in the parameter's unit.
+        #[table_model(database_default)]
         number_value: Option<f64>,
         /// Value of a text parameter.
+        #[table_model(database_default)]
         text_value: Option<String>,
         /// Value of a boolean parameter.
+        #[table_model(database_default)]
         #[infallible]
         boolean_value: Option<bool>,
         /// Value the run was instructed to use for a number parameter, its
@@ -198,6 +201,7 @@ pub mod procedure_parameter_values_model {
         instructed_boolean_value: Option<bool>,
         /// Why the recorded value differs from the instructed one, or why a
         /// value outside a strict range stands.
+        #[table_model(database_default)]
         deviation_reason: Option<String>,
         /// Archive state inherited from this resource.
         #[table_model(database_default)]
@@ -303,7 +307,8 @@ pub mod procedure_parameter_values_model {
                     >>::may_get_column_ref(self),
                     <Self as diesel_builders::MayGetColumn<
                         procedure_parameter_values::number_value,
-                    >>::may_get_column_ref(self),
+                    >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 )
                 && (*number_value).is_some() != (value_kind_id.as_str() == "number")
             {
@@ -325,7 +330,8 @@ pub mod procedure_parameter_values_model {
                     >>::may_get_column_ref(self),
                     <Self as diesel_builders::MayGetColumn<
                         procedure_parameter_values::text_value,
-                    >>::may_get_column_ref(self),
+                    >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 )
                 && text_value.as_deref().is_some() != (value_kind_id.as_str() == "text")
             {
@@ -346,7 +352,8 @@ pub mod procedure_parameter_values_model {
                 >>::may_get_column_ref(self),
                 <Self as diesel_builders::MayGetColumn<
                     procedure_parameter_values::boolean_value,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
             ) && (*boolean_value).is_some() != (value_kind_id.as_str() == "boolean")
             {
                 return Err(
@@ -621,11 +628,13 @@ pub mod procedure_template_parameters_model {
         /// Name, unique within the template.
         name: String,
         /// Free-text description of what the value means.
+        #[table_model(database_default)]
         description: Option<String>,
         /// Kind of the value, `number`, `text` or `boolean`.
         #[infallible]
         value_kind_id: String,
         /// Quantity kind fixing the canonical unit of a number.
+        #[table_model(database_default)]
         #[infallible]
         quantity_kind_id: Option<String>,
         /// Whether a procedure completes only with a value recorded.
@@ -638,14 +647,19 @@ pub mod procedure_template_parameters_model {
         #[infallible]
         fillable_after_close: bool,
         /// Default of a number parameter.
+        #[table_model(database_default)]
         default_number: Option<f64>,
         /// Lowest admissible value before a procedure records a deviation.
+        #[table_model(database_default)]
         minimum_number: Option<f64>,
         /// Highest admissible value before a procedure records a deviation.
+        #[table_model(database_default)]
         maximum_number: Option<f64>,
         /// Default of a text parameter.
+        #[table_model(database_default)]
         default_text: Option<String>,
         /// Default of a boolean parameter.
+        #[table_model(database_default)]
         #[infallible]
         default_boolean: Option<bool>,
         /// How the range binds a run, `strict` or `guideline`. A value outside
@@ -657,6 +671,7 @@ pub mod procedure_template_parameters_model {
         /// Percentage of the instructed value by which a recorded number may
         /// differ from it before the run records a deviation. Without one, any
         /// difference is a deviation.
+        #[table_model(database_default)]
         tolerance_percentage: Option<f64>,
         /// Archive state inherited from this resource.
         #[table_model(database_default)]
@@ -907,7 +922,8 @@ pub mod procedure_template_parameters_model {
                 >>::may_get_column_ref(self),
                 <Self as diesel_builders::MayGetColumn<
                     procedure_template_parameters::quantity_kind_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
             ) && quantity_kind_id.as_deref().is_some() != (value_kind_id.as_str() == "number")
             {
                 return Err(
@@ -924,15 +940,17 @@ pub mod procedure_template_parameters_model {
             if let (Some(minimum_number), Some(maximum_number), Some(range_enforcement_id)) = (
                 <Self as diesel_builders::MayGetColumn<
                     procedure_template_parameters::minimum_number,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     procedure_template_parameters::maximum_number,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     procedure_template_parameters::range_enforcement_id,
                 >>::may_get_column_ref(self),
-            ) && !(((range_enforcement_id.as_str() == "guideline")
-                || (*minimum_number).is_some())
+            ) && !((range_enforcement_id.as_str() == "guideline")
+                || (*minimum_number).is_some()
                 || (*maximum_number).is_some())
             {
                 return Err(
@@ -953,7 +971,8 @@ pub mod procedure_template_parameters_model {
                 >>::may_get_column_ref(self),
                 <Self as diesel_builders::MayGetColumn<
                     procedure_template_parameters::tolerance_percentage,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
             ) && !((*tolerance_percentage).is_none() || (value_kind_id.as_str() == "number"))
             {
                 return Err(
@@ -973,10 +992,12 @@ pub mod procedure_template_parameters_model {
                 >>::may_get_column_ref(self),
                 <Self as diesel_builders::MayGetColumn<
                     procedure_template_parameters::minimum_number,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     procedure_template_parameters::maximum_number,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
             ) && !((value_kind_id.as_str() == "number")
                 || ((*minimum_number).is_none() && (*maximum_number).is_none()))
             {
@@ -995,10 +1016,12 @@ pub mod procedure_template_parameters_model {
             if let (Some(minimum_number), Some(maximum_number)) = (
                 <Self as diesel_builders::MayGetColumn<
                     procedure_template_parameters::minimum_number,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     procedure_template_parameters::maximum_number,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
             ) && minimum_number.as_ref().is_some_and(|minimum_number| {
                 maximum_number.as_ref().is_some_and(|maximum_number| {
                     ::sql_values::postgres::PgFloat8::from(*minimum_number)
@@ -1016,13 +1039,16 @@ pub mod procedure_template_parameters_model {
             if let (Some(default_number), Some(minimum_number), Some(maximum_number)) = (
                 <Self as diesel_builders::MayGetColumn<
                     procedure_template_parameters::default_number,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     procedure_template_parameters::minimum_number,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     procedure_template_parameters::maximum_number,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
             ) {
                 if default_number.as_ref().is_some_and(|default_number| {
                     minimum_number.as_ref().is_some_and(|minimum_number| {
@@ -1059,7 +1085,8 @@ pub mod procedure_template_parameters_model {
                 >>::may_get_column_ref(self),
                 <Self as diesel_builders::MayGetColumn<
                     procedure_template_parameters::default_number,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
             ) && !((*default_number).is_none() || (value_kind_id.as_str() == "number"))
             {
                 return Err(
@@ -1079,7 +1106,8 @@ pub mod procedure_template_parameters_model {
                 >>::may_get_column_ref(self),
                 <Self as diesel_builders::MayGetColumn<
                     procedure_template_parameters::default_text,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
             ) && !(default_text.as_deref().is_none() || (value_kind_id.as_str() == "text"))
             {
                 return Err(
@@ -1099,7 +1127,8 @@ pub mod procedure_template_parameters_model {
                 >>::may_get_column_ref(self),
                 <Self as diesel_builders::MayGetColumn<
                     procedure_template_parameters::default_boolean,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
             ) && !((*default_boolean).is_none() || (value_kind_id.as_str() == "boolean"))
             {
                 return Err(
@@ -1414,10 +1443,13 @@ pub mod procedure_template_step_parameters_model {
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         organization_id: ::rosetta_uuid::Uuid,
         /// Value of a number parameter.
+        #[table_model(database_default)]
         number_value: Option<f64>,
         /// Value of a text parameter.
+        #[table_model(database_default)]
         text_value: Option<String>,
         /// Value of a boolean parameter.
+        #[table_model(database_default)]
         #[infallible]
         boolean_value: Option<bool>,
         /// Archive state inherited from this resource.
@@ -1496,7 +1528,8 @@ pub mod procedure_template_step_parameters_model {
                 >>::may_get_column_ref(self),
                 <Self as diesel_builders::MayGetColumn<
                     procedure_template_step_parameters::number_value,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
             ) && (*number_value).is_some() != (value_kind_id.as_str() == "number")
             {
                 return Err(
@@ -1516,7 +1549,8 @@ pub mod procedure_template_step_parameters_model {
                 >>::may_get_column_ref(self),
                 <Self as diesel_builders::MayGetColumn<
                     procedure_template_step_parameters::text_value,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
             ) && text_value.as_deref().is_some() != (value_kind_id.as_str() == "text")
             {
                 return Err(
@@ -1536,7 +1570,8 @@ pub mod procedure_template_step_parameters_model {
                 >>::may_get_column_ref(self),
                 <Self as diesel_builders::MayGetColumn<
                     procedure_template_step_parameters::boolean_value,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
             ) && (*boolean_value).is_some() != (value_kind_id.as_str() == "boolean")
             {
                 return Err(

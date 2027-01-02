@@ -334,14 +334,17 @@ pub mod procedure_step_stops_model {
         /// Why the step stops.
         reason: String,
         /// connetto user who stopped the step.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         stopped_by_id: Option<::rosetta_uuid::Uuid>,
         /// Namespace of `stopped_by_installation_id`.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         stopped_by_installation_namespace_id: Option<::rosetta_uuid::Uuid>,
         /// connetto app installation that stopped the step.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         stopped_by_installation_id: Option<::rosetta_uuid::Uuid>,
@@ -415,10 +418,12 @@ pub mod procedure_step_stops_model {
             if let (Some(stopped_by_installation_namespace_id), Some(stopped_by_installation_id)) = (
                 <Self as diesel_builders::MayGetColumn<
                     procedure_step_stops::stopped_by_installation_namespace_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     procedure_step_stops::stopped_by_installation_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
             ) && (*stopped_by_installation_namespace_id).is_none()
                 != (*stopped_by_installation_id).is_none()
             {
@@ -688,14 +693,17 @@ pub mod procedure_stop_reversals_model {
         /// Why the end is reversed.
         reason: String,
         /// connetto user who reversed the end.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         reversed_by_id: Option<::rosetta_uuid::Uuid>,
         /// Namespace of `reversed_by_installation_id`.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         reversed_by_installation_namespace_id: Option<::rosetta_uuid::Uuid>,
         /// connetto app installation that reversed the end.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         reversed_by_installation_id: Option<::rosetta_uuid::Uuid>,
@@ -771,10 +779,12 @@ pub mod procedure_stop_reversals_model {
             if let (Some(reversed_by_installation_namespace_id), Some(reversed_by_installation_id)) = (
                 <Self as diesel_builders::MayGetColumn<
                     procedure_stop_reversals::reversed_by_installation_namespace_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     procedure_stop_reversals::reversed_by_installation_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
             ) && (*reversed_by_installation_namespace_id).is_none()
                 != (*reversed_by_installation_id).is_none()
             {

@@ -147,10 +147,12 @@ pub mod procedure_origin_deviations_model {
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         requirement_id: ::rosetta_uuid::Uuid,
         /// connetto user the deviation is for under `hidden`.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         person_id: Option<::rosetta_uuid::Uuid>,
         /// Why the run deviates, absent for a guideline blinding.
+        #[table_model(database_default)]
         reason: Option<String>,
     }
     ::diesel_builders::prelude::unique_index!(
@@ -451,6 +453,7 @@ pub mod procedure_origin_flags_model {
         #[infallible]
         presence_id: String,
         /// connetto user the flag is for under `hidden`.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         person_id: Option<::rosetta_uuid::Uuid>,
@@ -480,7 +483,8 @@ pub mod procedure_origin_flags_model {
                 >>::may_get_column_ref(self),
                 <Self as diesel_builders::MayGetColumn<
                     procedure_origin_flags::person_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
             ) && (presence_id.as_str() == "hidden") != (*person_id).is_some()
             {
                 return Err(
@@ -748,18 +752,22 @@ pub mod procedure_template_origin_condition_arguments_model {
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         required_template_organization_id: ::rosetta_uuid::Uuid,
         /// Namespace of `origin_variable_id`.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         origin_variable_namespace_id: Option<::rosetta_uuid::Uuid>,
         /// Variable of the origin run passed as the argument.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         origin_variable_id: Option<::rosetta_uuid::Uuid>,
         /// Namespace of `requiring_variable_id`.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         requiring_variable_namespace_id: Option<::rosetta_uuid::Uuid>,
         /// Variable of the requiring template passed as the argument.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         requiring_variable_id: Option<::rosetta_uuid::Uuid>,
@@ -797,10 +805,12 @@ pub mod procedure_template_origin_condition_arguments_model {
             if let (Some(origin_variable_namespace_id), Some(origin_variable_id)) = (
                 <Self as diesel_builders::MayGetColumn<
                     procedure_template_origin_condition_arguments::origin_variable_namespace_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     procedure_template_origin_condition_arguments::origin_variable_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
             )
                 && (*origin_variable_namespace_id).is_none()
                     != (*origin_variable_id).is_none()
@@ -822,10 +832,12 @@ pub mod procedure_template_origin_condition_arguments_model {
             ) = (
                 <Self as diesel_builders::MayGetColumn<
                     procedure_template_origin_condition_arguments::requiring_variable_namespace_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     procedure_template_origin_condition_arguments::requiring_variable_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
             )
                 && (*requiring_variable_namespace_id).is_none()
                     != (*requiring_variable_id).is_none()
@@ -848,10 +860,12 @@ pub mod procedure_template_origin_condition_arguments_model {
             ) = (
                 <Self as diesel_builders::MayGetColumn<
                     procedure_template_origin_condition_arguments::origin_variable_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     procedure_template_origin_condition_arguments::requiring_variable_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     procedure_template_origin_condition_arguments::fixed,
                 >>::may_get_column_ref(self),
@@ -1973,6 +1987,7 @@ pub mod procedure_template_origin_requirements_model {
         through_sources: bool,
         /// Longest time in seconds from the end of the origin run to the start
         /// of the requiring run.
+        #[table_model(database_default)]
         #[infallible]
         maximum_age: Option<i32>,
         /// Whether a run not meeting the requirement needs a reason or is a
@@ -1980,11 +1995,13 @@ pub mod procedure_template_origin_requirements_model {
         #[infallible]
         range_enforcement_id: String,
         /// Namespace of `hidden_variable_id`.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         hidden_variable_namespace_id: Option<::rosetta_uuid::Uuid>,
         /// Variable of the origin run its recorders must not read, under
         /// `hidden`.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         hidden_variable_id: Option<::rosetta_uuid::Uuid>,
@@ -2071,7 +2088,8 @@ pub mod procedure_template_origin_requirements_model {
                 >>::may_get_column_ref(self),
                 <Self as diesel_builders::MayGetColumn<
                     procedure_template_origin_requirements::maximum_age,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
             )
                 && (match (
                     Some((*maximum_age).is_none()),
@@ -2106,7 +2124,8 @@ pub mod procedure_template_origin_requirements_model {
                 >>::may_get_column_ref(self),
                 <Self as diesel_builders::MayGetColumn<
                     procedure_template_origin_requirements::hidden_variable_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
             ) && (presence_id.as_str() == "hidden") != (*hidden_variable_id).is_some()
             {
                 return Err(
@@ -2123,10 +2142,12 @@ pub mod procedure_template_origin_requirements_model {
             if let (Some(hidden_variable_namespace_id), Some(hidden_variable_id)) = (
                 <Self as diesel_builders::MayGetColumn<
                     procedure_template_origin_requirements::hidden_variable_namespace_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     procedure_template_origin_requirements::hidden_variable_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
             )
                 && (*hidden_variable_namespace_id).is_none()
                     != (*hidden_variable_id).is_none()

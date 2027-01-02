@@ -95,6 +95,7 @@ pub struct Grant {
     #[diesel(sql_type = ::aps_authz_role::sql_types::Role)]
     role: ::aps_authz_role::Role,
     /// Grant expiration time, absent for an indefinite grant.
+    #[table_model(database_default)]
     #[infallible]
     #[diesel(sql_type = ::rosetta_utc::diesel_impls::TimestampUTC)]
     expires_at: Option<::rosetta_utc::TimestampUTC>,
@@ -111,8 +112,8 @@ impl ::diesel_builders::ValidateRecord<grants::table>
         if let (Some(grantee_kind), Some(role)) = (
             <Self as diesel_builders::MayGetColumn<grants::grantee_kind>>::may_get_column_ref(self),
             <Self as diesel_builders::MayGetColumn<grants::role>>::may_get_column_ref(self),
-        ) && !((((*grantee_kind != ::aps_authz_grantee_kind::GranteeKind::Everyone)
-            && (*grantee_kind != ::aps_authz_grantee_kind::GranteeKind::SignedIn))
+        ) && !(((*grantee_kind != ::aps_authz_grantee_kind::GranteeKind::Everyone)
+            && (*grantee_kind != ::aps_authz_grantee_kind::GranteeKind::SignedIn)
             && (*grantee_kind != ::aps_authz_grantee_kind::GranteeKind::Link))
             || (*role < ::aps_authz_role::Role::Admin))
         {

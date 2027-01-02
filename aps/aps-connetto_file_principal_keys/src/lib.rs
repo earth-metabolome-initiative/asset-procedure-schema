@@ -26,18 +26,22 @@ pub struct ConnettoFilePrincipalKey {
     #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
     id: ::rosetta_uuid::Uuid,
     /// Namespace of the share link the key stands for.
+    #[table_model(database_default)]
     #[infallible]
     #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
     share_link_namespace_id: Option<::rosetta_uuid::Uuid>,
     /// Share link the key stands for, within its namespace.
+    #[table_model(database_default)]
     #[infallible]
     #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
     share_link_id: Option<::rosetta_uuid::Uuid>,
     /// Namespace of the installation the key stands for.
+    #[table_model(database_default)]
     #[infallible]
     #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
     installation_namespace_id: Option<::rosetta_uuid::Uuid>,
     /// Installation the key stands for, within its namespace.
+    #[table_model(database_default)]
     #[infallible]
     #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
     installation_id: Option<::rosetta_uuid::Uuid>,
@@ -58,10 +62,12 @@ impl ::diesel_builders::ValidateRecord<connetto_file_principal_keys::table>
             (
                 <Self as diesel_builders::MayGetColumn<
                     connetto_file_principal_keys::share_link_namespace_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     connetto_file_principal_keys::share_link_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
             )
             && (*share_link_namespace_id).is_none() != (*share_link_id).is_none()
         {
@@ -79,10 +85,12 @@ impl ::diesel_builders::ValidateRecord<connetto_file_principal_keys::table>
         if let (Some(installation_namespace_id), Some(installation_id)) = (
             <Self as diesel_builders::MayGetColumn<
                 connetto_file_principal_keys::installation_namespace_id,
-            >>::may_get_column_ref(self),
+            >>::may_get_column_ref(self)
+            .or(Some(&None)),
             <Self as diesel_builders::MayGetColumn<
                 connetto_file_principal_keys::installation_id,
-            >>::may_get_column_ref(self),
+            >>::may_get_column_ref(self)
+            .or(Some(&None)),
         ) && (*installation_namespace_id).is_none() != (*installation_id).is_none()
         {
             return Err(
@@ -100,10 +108,12 @@ impl ::diesel_builders::ValidateRecord<connetto_file_principal_keys::table>
             (
                 <Self as diesel_builders::MayGetColumn<
                     connetto_file_principal_keys::share_link_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     connetto_file_principal_keys::installation_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
             )
             && (*share_link_id).is_none() == (*installation_id).is_none()
         {

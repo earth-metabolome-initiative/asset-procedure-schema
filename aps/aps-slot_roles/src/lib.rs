@@ -177,6 +177,7 @@ pub mod procedure_template_slots_model {
         /// Name, unique within the template.
         name: String,
         /// Free-text description of what fills the slot.
+        #[table_model(database_default)]
         description: Option<String>,
         /// Namespace of `asset_model_id`.
         #[infallible]
@@ -201,6 +202,7 @@ pub mod procedure_template_slots_model {
         #[table_model(database_default)]
         minimum_count: i32,
         /// Most assets a procedure binds. NULL leaves the number unbounded.
+        #[table_model(database_default)]
         #[infallible]
         maximum_count: Option<i32>,
         /// Whether `maximum_count` bounds the number of assets.
@@ -213,20 +215,24 @@ pub mod procedure_template_slots_model {
         #[infallible]
         shortfall_fails: bool,
         /// Namespace of `placed_into_slot_id`.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         placed_into_slot_namespace_id: Option<::rosetta_uuid::Uuid>,
         /// Slot whose assets hold this slot's assets once the procedure
         /// completes.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         placed_into_slot_id: Option<::rosetta_uuid::Uuid>,
         /// Namespace of `retrieved_from_slot_id`.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         retrieved_from_slot_namespace_id: Option<::rosetta_uuid::Uuid>,
         /// Slot whose assets held this slot's assets until the procedure took
         /// them out.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         retrieved_from_slot_id: Option<::rosetta_uuid::Uuid>,
@@ -412,7 +418,8 @@ pub mod procedure_template_slots_model {
                     >>::may_get_column_ref(self),
                     <Self as diesel_builders::MayGetColumn<
                         procedure_template_slots::maximum_count,
-                    >>::may_get_column_ref(self),
+                    >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 )
             {
                 if (*maximum_count).zip(Some(1i32)).map(|(left, right)| left >= right)
@@ -451,10 +458,12 @@ pub mod procedure_template_slots_model {
                 >>::may_get_column_ref(self),
                 <Self as diesel_builders::MayGetColumn<
                     procedure_template_slots::placed_into_slot_namespace_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     procedure_template_slots::placed_into_slot_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
             )
                 && (match (
                     (*placed_into_slot_namespace_id)
@@ -485,10 +494,12 @@ pub mod procedure_template_slots_model {
             if let (Some(placed_into_slot_namespace_id), Some(placed_into_slot_id)) = (
                 <Self as diesel_builders::MayGetColumn<
                     procedure_template_slots::placed_into_slot_namespace_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     procedure_template_slots::placed_into_slot_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
             ) && (*placed_into_slot_namespace_id).is_none() != (*placed_into_slot_id).is_none()
             {
                 return Err(
@@ -516,10 +527,12 @@ pub mod procedure_template_slots_model {
                 >>::may_get_column_ref(self),
                 <Self as diesel_builders::MayGetColumn<
                     procedure_template_slots::retrieved_from_slot_namespace_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     procedure_template_slots::retrieved_from_slot_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
             )
                 && (match (
                     (*retrieved_from_slot_namespace_id)
@@ -550,10 +563,12 @@ pub mod procedure_template_slots_model {
             if let (Some(retrieved_from_slot_namespace_id), Some(retrieved_from_slot_id)) = (
                 <Self as diesel_builders::MayGetColumn<
                     procedure_template_slots::retrieved_from_slot_namespace_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     procedure_template_slots::retrieved_from_slot_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                .or(Some(&None)),
             ) && (*retrieved_from_slot_namespace_id).is_none()
                 != (*retrieved_from_slot_id).is_none()
             {

@@ -25,15 +25,6 @@ pub mod disposal_procedure_templates_model {
     #[diesel(primary_key(namespace_id, id))]
     #[table_model(
         foreign_key(
-            (namespace_id, id),
-            (
-                ::aps_procedure_templates::procedure_templates::namespace_id,
-                ::aps_procedure_templates::procedure_templates::id
-            )
-        )
-    )]
-    #[table_model(
-        foreign_key(
             (
                 disposed_asset_slot_namespace_id,
                 disposed_asset_slot_id,
@@ -354,15 +345,6 @@ pub mod disposal_procedures_model {
     #[table_model(ancestors(aps_resources::resources, aps_procedure_statuses::procedures))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[diesel(primary_key(namespace_id, id))]
-    #[table_model(
-        foreign_key(
-            (namespace_id, id),
-            (
-                ::aps_procedure_statuses::procedures::namespace_id,
-                ::aps_procedure_statuses::procedures::id
-            )
-        )
-    )]
     #[table_model(
         foreign_key(
             (

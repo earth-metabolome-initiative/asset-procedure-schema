@@ -290,6 +290,7 @@ pub mod device_enrolments_model {
         #[diesel(sql_type = ::rosetta_utc::diesel_impls::TimestampUTC)]
         last_seen: ::rosetta_utc::TimestampUTC,
         /// Time the enrolment was revoked, or `NULL` while unrevoked.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_utc::diesel_impls::TimestampUTC)]
         revoked_at: Option<::rosetta_utc::TimestampUTC>,
@@ -380,7 +381,8 @@ pub mod device_enrolments_model {
                 >>::may_get_column_ref(self),
                 <Self as diesel_builders::MayGetColumn<
                     device_enrolments::revoked_at,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
             ) && revoked_at.as_ref().is_some_and(|revoked_at| revoked_at < enrolled_at)
             {
                 return Err(
@@ -418,7 +420,6 @@ pub mod login_provider_tokens_model {
     #[table_model(ancestors(aps_users::login_sessions))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[diesel(belongs_to(aps_users::LoginSession, foreign_key = id))]
-    #[table_model(foreign_key((id), (::aps_users::login_sessions::id)))]
     #[diesel(table_name = login_provider_tokens)]
     pub struct LoginProviderToken {
         /// Login session whose provider tokens are stored.
@@ -430,9 +431,11 @@ pub mod login_provider_tokens_model {
         /// Nonempty provider access token of at most 16384 bytes.
         access_token: String,
         /// Optional provider refresh token of at most 16384 bytes.
+        #[table_model(database_default)]
         refresh_token: Option<String>,
         /// Provider token expiration time supplied by the account service, if
         /// known.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_utc::diesel_impls::TimestampUTC)]
         expires_at: Option<::rosetta_utc::TimestampUTC>,
@@ -593,6 +596,7 @@ pub mod login_sessions_model {
         #[diesel(sql_type = ::rosetta_utc::diesel_impls::TimestampUTC)]
         absolute_deadline: ::rosetta_utc::TimestampUTC,
         /// Time the session was revoked, or `NULL` while unrevoked.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_utc::diesel_impls::TimestampUTC)]
         revoked_at: Option<::rosetta_utc::TimestampUTC>,
@@ -603,6 +607,7 @@ pub mod login_sessions_model {
         created_at: ::rosetta_utc::TimestampUTC,
         /// Time of the last successful refresh, or `NULL` before the first
         /// refresh.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_utc::diesel_impls::TimestampUTC)]
         refreshed_at: Option<::rosetta_utc::TimestampUTC>,
@@ -612,6 +617,7 @@ pub mod login_sessions_model {
         issuer: String,
         /// Email address the login provider verified, in the provider's case
         /// and at most 320 characters, or `NULL` when it gave none.
+        #[table_model(database_default)]
         verified_email: Option<String>,
     }
     impl ::diesel_builders::ValidateColumn<login_sessions::current_refresh_hash>
@@ -761,7 +767,8 @@ pub mod login_sessions_model {
                 >>::may_get_column_ref(self),
                 <Self as diesel_builders::MayGetColumn<
                     login_sessions::refreshed_at,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
             )
                 && refreshed_at
                     .as_ref()
@@ -778,7 +785,8 @@ pub mod login_sessions_model {
             if let (Some(revoked_at), Some(created_at)) = (
                 <Self as diesel_builders::MayGetColumn<
                     login_sessions::revoked_at,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     login_sessions::created_at,
                 >>::may_get_column_ref(self),
@@ -851,11 +859,13 @@ pub mod memberships_model {
         state: ::aps_authz_membership_state::MembershipState,
         /// Namespace of the invitation associated with this membership, when
         /// present.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         invitation_namespace_id: Option<::rosetta_uuid::Uuid>,
         /// Identifier of the invitation associated with this membership, when
         /// present.
+        #[table_model(database_default)]
         #[infallible]
         #[diesel(sql_type = ::rosetta_uuid::diesel_impls::Uuid)]
         invitation_id: Option<::rosetta_uuid::Uuid>,
@@ -873,10 +883,12 @@ pub mod memberships_model {
             if let (Some(invitation_namespace_id), Some(invitation_id)) = (
                 <Self as diesel_builders::MayGetColumn<
                     memberships::invitation_namespace_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
                 <Self as diesel_builders::MayGetColumn<
                     memberships::invitation_id,
-                >>::may_get_column_ref(self),
+                >>::may_get_column_ref(self)
+                    .or(Some(&None)),
             ) && (*invitation_namespace_id).is_none() != (*invitation_id).is_none()
             {
                 return Err(
@@ -1051,7 +1063,6 @@ pub mod platform_operators_model {
     #[table_model(ancestors(aps_users::users))]
     #[table_model(error = ::validation_errors::ValidationError)]
     #[diesel(belongs_to(aps_users::User, foreign_key = id))]
-    #[table_model(foreign_key((id), (::aps_users::users::id)))]
     #[diesel(table_name = platform_operators)]
     pub struct PlatformOperator {
         /// Identity of the user holding platform operator privileges.
@@ -1340,6 +1351,7 @@ pub mod user_grants_model {
         #[diesel(sql_type = ::aps_authz_role::sql_types::Role)]
         role: ::aps_authz_role::Role,
         /// User grant expiration time, absent for indefinite access.
+        #[table_model(database_default)]
         #[diesel(sql_type = ::rosetta_utc::diesel_impls::TimestampUTC)]
         expires_at: Option<::rosetta_utc::TimestampUTC>,
         /// Resource archive state maintained through cascading updates.

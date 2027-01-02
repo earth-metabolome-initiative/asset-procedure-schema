@@ -18,15 +18,6 @@
 #[table_model(ancestors(aps_resources::resources, aps_asset_models::asset_models))]
 #[table_model(error = ::validation_errors::ValidationError)]
 #[diesel(primary_key(namespace_id, id))]
-#[table_model(
-    foreign_key(
-        (namespace_id, id),
-        (
-            ::aps_asset_models::asset_models::namespace_id,
-            ::aps_asset_models::asset_models::id
-        )
-    )
-)]
 #[table_model(default(
     aps_resources::resources::kind,
     ::aps_authz_resource_kind::ResourceKind::Ownable
